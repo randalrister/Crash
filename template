@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Wipeout! • Crash Club</title>
+<style>
+@font-face{font-family:A;src:url(data:font/woff2;base64,ANTON)}
+@font-face{font-family:B;src:url(data:font/woff2;base64,BARLOW)}
+*{box-sizing:border-box}body{height:100vh;margin:0;background:linear-gradient(#6058bc,#f9929b 32%,#ffce8e 50%,#443854);color:white;font:20px B;overflow:hidden;--l:#dbff39;--d:#141323}
+canvas,#shade{position:absolute;inset:0}#shade{background:linear-gradient(90deg,#140e2be8,transparent 69%),linear-gradient(transparent 68%,#110e24c9)}
+header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;letter-spacing:1px}header{text-shadow:2px 2px 5px #211529;top:4%;font:italic 24px A}i{display:inline-block;width:39px;height:24px;background:repeating-conic-gradient(var(--l) 0 25%,transparent 0 50%) 0/16px 16px;transform:skew(-12deg);margin-right:10px}
+small{font:17px B;letter-spacing:2px}b,em{color:var(--l)}main{position:absolute;top:50%;left:6%;transform:translateY(-50%)}h1{font:10.7vw/1.18 A;letter-spacing:-.035em;margin:0;transform:skew(-10deg) rotate(-3deg);text-shadow:.05em .05em var(--d)}em{font-style:normal}p{margin:16px 0 30px;font-size:clamp(18px,1.8vw,30px)}
+button{font:21px B;color:white;background:#171529ca;border:2px solid #ffffff55;padding:12px 20px;transform:skew(-8deg);cursor:pointer;letter-spacing:1px}button:hover,.on{border-color:var(--l);color:var(--l);background:var(--d)}
+#rides{display:flex;gap:10px;margin:9px 0 20px}#rides button{display:flex;align-items:center;justify-content:center;font-size:18px;flex:1;padding:10px 5px}svg{width:44px;height:29px;vertical-align:middle;margin-right:8px;fill:none;stroke:currentColor;stroke-width:2}
+.go{background:var(--l);color:var(--d);border-color:var(--l);width:100%;font:26px A;box-shadow:5px 5px var(--d)}section{width:clamp(350px,33vw,490px)}
+footer{bottom:4%;font-size:17px;text-shadow:1px 1px 4px black}kbd{font:16px B;border:1px solid #fff9;padding:2px 7px;border-radius:4px;margin-right:6px;background:#19162c88}
+#report,#hud{background:#151327ef;padding:22px}#report{max-height:85vh;overflow:auto;width:min(370px,90vw)}h2{font:42px A;margin:6px 0}#list div{padding:5px;border-bottom:1px solid #ffffff24}#list b{float:right}#hud{position:absolute;bottom:12%;left:4%;transform:skew(-7deg)}[hidden]{display:none!important}
+@media(max-width:840px),(max-height:500px){footer{display:none}main{transform:translateY(-45%) scale(.78);transform-origin:left}header{font-size:17px}h1{font-size:16vw}small{font-size:14px}}
+@media(max-height:500px){main{transform:translateY(-45%) scale(.62)}h1{font-size:90px}#report{max-height:125vh}} @media(max-width:550px){main{top:60%}#report{top:50%}h1{font-size:21vw}} </style>
+<div id=shade></div><header><span><i></i> CRASH CLUB</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
+<main id=menu><small><b>01　 /　 SUNSET PARK</b></small><h1>WIPE<em>OUT!</em></h1><p>Hit the ramps. Break bones. Rack up points.</p>
+<section><small>CHOOSE YOUR RIDE</small><div id=rides>
+<button id=bmx class=on><svg viewBox="0 0 48 30"><circle cx="10" cy="20" r="8"/><circle cx="38" cy="20" r="8"/><path d="M10 20L18 10H33L23 20H10M23 20L16 6M12 6H21M38 20L31 2H25"/></svg>BMX</button>
+<button id=board><svg viewBox="0 0 48 30"><path d="M2 10L8 15H40L46 10"/><circle cx="12" cy="20" r="3"/><circle cx="36" cy="20" r="3"/></svg>SKATEBOARD</button></div>
+<button class=go id=start>DROP IN　»</button></section></main>
+<div id=hud hidden></div><main id=report hidden><small id=label></small><h2 id=total></h2><div id=list></div><br><button class=go id=retry>RIDE AGAIN　↵</button><center><button id=back>CHANGE RIDE</button></center></main>
+<footer><span><kbd>W S</kbd> SPEED　　 <kbd>A D</kbd> STEER　　 <kbd>SPACE</kbd> JUMP　　 <kbd>F</kbd> BAIL</span><span><kbd>R</kbd> RESET　　 <kbd>ESC</kbd> MENU</span></footer>
+<script>GAME</script>
