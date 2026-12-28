@@ -1,3 +1,5 @@
+import {enable,mix,impact} from './sound.js'
+import {populate} from './props.js'
 import {ranges,crest,bank,obstacles,contact} from './course.js'
 import {showDamage} from './report.js'
 import {fall} from './physics.js'
@@ -144,18 +146,6 @@ for(const [i,x] of ranges.entries()){
  panel.rotation.x=-pi/2;panel.rotation.z=-pi/2;put(scene,panel,x,.024,k*17)
  }
 }
-for(const {x,y,z,w,h,d,bottom} of obstacles){
- const concrete=d>.3
- const o=box(scene,concrete?0xd7d2c8:0xc05220,x,y,z,d,h,w)
- if(concrete){
- const tex=grain.clone();tex.repeat.set(.6,.35);o.material.map=tex
- box(scene,0xb84e1f,x-d/2-.012,y+h*.2,z,.023,.24,w)
- for(let i=-w/2+.21;i<w/2-.1;i+=.41)box(scene,white,x-d/2-.032,y+h*.2,z+i,.025,.26,.16).rotation.x=.48
- box(scene,steel,x,y+h*.5,z,d+.02,.04,w+.02)
- }else if(bottom){
- for(let i=-1;i<=1;i+=.4)box(scene,white,x,y,z+i,.15,.15,.17)
- }
-}
 ramp(-4.5,0,5.25,24)
 
 for(let k of [-1,1]){ramp(8,k*18,1.1,7);ramp(29,k*25,2.2,9,-1)
@@ -179,6 +169,7 @@ for(const objects of batches.values()){
  for(const o of objects)o.removeFromParent()
 }
 
+populate(scene)
 let wheels=[]
 let root=group(),tilt=group(root),bike=group(tilt),deck=group(tilt),body=group(tilt),shadow=ball(scene,0x211939,0,.008,0,1.25,.012,.44)
 shadow.material.transparent=true;shadow.material.opacity=.15
@@ -345,6 +336,7 @@ rider()
 let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=new V,focus=new V
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
+ mix();if(mode==="ride")enable()
 phase=power=0;doll?.dispose();doll=null;mouseSprint=drive=brake=false;mouse=0
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
@@ -360,13 +352,13 @@ function crash(){
  if(state!='ride')return
  let velocity=dir.clone().multiplyScalar(v)
  velocity.y=air?vy:v*floor+.35
- doll=fall({scene,body,parts,ride:skate?deck:bike,skate,ramps,rails,velocity,spin:tilt.rotation.x*7+1.3})
- state='crash';hud.hidden=true;time=0
+ doll=fall({scene,body,parts,ride:skate?deck:bike,skate,ramps,rails,velocity,impact,spin:tilt.rotation.x*7+1.3})
+ mix();state='crash';hud.hidden=true;time=0
 }
 function jump(){if(state==='ride'&&!air){air=true;vy=v*floor+(skate?2.25:1.9)}}
 oncontextmenu=e=>e.preventDefault()
 onmousedown=e=>{
- if(state!=='ride')return
+ if(state!=='ride'||e.target.id==='audioSwitch')return
  if(e.button===0){mouseSprint=e.detail>=2;drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
  if(e.button===2)brake=true
  if(e.button===1){e.preventDefault();crash()}
@@ -486,11 +478,12 @@ moveLegs(dt)
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
 if(state==='ride'){
+mix(v,air,skate)
 hud.innerHTML='<b>'+Math.round(Math.abs(v)*Math.hypot(1,air?0:floor)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!sprint()?'CREST · 26.4 M':air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
 if(p.x< -1||air)hud.innerHTML+='<div style="margin-top:7px">EST. LANDING　'+estimate()+' M</div>'
 }
 let target=p.clone().addScaledVector(dir,-4.8);target.y=2.85+p.y+Math.min(3.3,Math.max(0,(-8-p.x)*.32))+(air?3.5:0)
-if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-123,123);target.z=T.MathUtils.clamp(target.z,-123,123)}
+if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-3.8).add(new V(-dir.z*5,3.65,dir.x*5));target.x=T.MathUtils.clamp(target.x,-123,123);target.z=T.MathUtils.clamp(target.z,-123,123)}
 if(!doll)target.add(new V(-dir.z*.65,0,dir.x*.65));cam.position.lerp(target,.47);focus.copy(p).addScaledVector(dir,p.x<-8?3:1.2);focus.y+=p.x<-8?.63:1;if(air&&!doll){focus.addScaledVector(dir,4);focus.y-=Math.min(5,p.y*.24)}if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
 horizon.position.set(cam.position.x,22,cam.position.z)
 shadow.visible=!doll&&p.y<.1;shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle

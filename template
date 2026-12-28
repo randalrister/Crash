@@ -35,7 +35,9 @@ header{font:600 13px Arial;letter-spacing:3px}header i{display:none}header span:
 #markers .radiograph{position:absolute;inset:0;pointer-events:none;background:url(data:image/jpeg;base64,FILMPHOTO) center/100% 100%}
 #report #scan{position:absolute;bottom:3px;right:3px;width:auto;font-size:11px;padding:6px;background:#152536df;color:#bce5ff}
 @container (max-width:180px){#report #scan{bottom:auto;top:3px}}
-</style><img hidden id=front src="data:image/jpeg;base64,RIDERPHOTO"><img hidden id=rear src="data:image/jpeg;base64,REARPHOTO"><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
+#audioSwitch{position:absolute;top:12%;right:4%;padding:9px 13px;background:#151715c9;font-size:12px;z-index:3}
+.playing #audioSwitch{top:3%}
+</style><script id=sounds type=application/json>AUDIO_DATA</script><button id=audioSwitch>Sound on · M</button><img hidden id=front src="data:image/jpeg;base64,RIDERPHOTO"><img hidden id=rear src="data:image/jpeg;base64,REARPHOTO"><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
 <div id=shade></div><header><span><i></i> CRASH</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
 <main id=menu><small><b>DOWNHILL · 26.4 M DROP</b></small><h1>Wipeout</h1><p>Coast for 37 m. Accelerate for 65 m. Sprint for 95 m.</p>
 <section><small>CHOOSE YOUR RIDE</small><div id=rides>

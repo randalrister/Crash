@@ -1,3 +1,4 @@
+import {sync} from './props.js'
 import {crest,bank,obstacles} from './course.js'
 import * as C from 'cannon-es'
 import {Vector3 as V,Group} from 'three'
@@ -22,7 +23,7 @@ export function diagnosis(zone,speed){
  const [names,points]=table[zone.split(' ').pop()]
  return {zone,speed,name:names.split('|')[level],points:points[level]}
 }
-export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
+export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impact=()=>{}}){
  const world=new C.World({gravity:new C.Vec3(0,-9.81,0)})
  world.solver.iterations=16
  world.defaultContactMaterial.friction=.57
@@ -39,7 +40,29 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  const a=bank(i),b=bank(i+1),angle=Math.atan(b.height-a.height)
  solid(i+.5+.1*Math.sin(angle),(a.height+b.height)/2-.1*Math.cos(angle),0,Math.hypot(1,b.height-a.height),.2,a.half+b.half,angle)
  }
- for(const o of obstacles)solid(o.x,o.y,o.z,o.d,o.h,o.w)
+ const props=[]
+ world.allowSleep=true
+ const ground=new C.Material()
+ world.bodies[0].material=ground
+ for(const o of obstacles){
+ const mat=new C.Material()
+ const friction={car:.92,table:.37,bin:.085,cart:.048}[o.type]
+ world.addContactMaterial(new C.ContactMaterial(ground,mat,{friction,restitution:.056}))
+ const b=new C.Body({mass:o.mass,position:new C.Vec3(o.x,o.y,o.z),material:mat,
+ collisionFilterGroup:8,collisionFilterMask:15,linearDamping:o.type==='cart'?.16:.32,angularDamping:.42})
+ for(const [x,y,z,d,h,w] of o.boxes)b.addShape(new C.Box(new C.Vec3(d/2,h/2,w/2)),new C.Vec3(x,y-o.y,z))
+ b.target=o
+ world.addBody(b);b.sleep()
+ const prop={b,o,rate:0,angle:0}
+ props.push(prop)
+ b.addEventListener('collide',({body:other,contact:c})=>{
+ const speed=c.getImpactVelocityAlongNormal()
+ if(speed>1.4)impact(o.type,speed)
+ if(other.mass&&o.flex&&speed>2){
+ prop.rate=o.type==='car'?Math.max(-1.1,prop.rate-speed*.041):Math.min(7,prop.rate+speed*.32)
+ }
+ })
+ }
  for(let k of [-125,125]){solid(k,3,0,1,6,251);solid(0,3,k,251,6,1)}
  for(let {x,z} of rails){solid(x,.82,z,9,.13,.13);for(let k of [-4,0,4])solid(x+k,.4,z,.12,.8,.12)}
  for(let {x,z,h,w,d} of ramps){
@@ -58,7 +81,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  obj.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale)
  stage.add(copy);visual.attach(copy)
  }
- const b=new C.Body({mass,position:vec(origin),velocity:vec(velocity),angularDamping:.44,linearDamping:.06,collisionFilterGroup:vehicle?4:2,collisionFilterMask:vehicle?1:3})
+ const b=new C.Body({mass,position:vec(origin),velocity:vec(velocity),angularDamping:.44,linearDamping:.06,collisionFilterGroup:vehicle?4:2,collisionFilterMask:vehicle?9:11,allowSleep:false})
  b.quaternion.copy(q)
  b.angularVelocity.copy(vec(new V(spin,vehicle?2:.4,vehicle?-2:-4).applyQuaternion(q)))
  if(vehicle){b.velocity.scale(.62,b.velocity);b.angularVelocity.x+=4}
@@ -67,8 +90,9 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  b.addShape(shape,vec(point.clone().sub(center)))
  }
  if(!vehicle)b.addEventListener('collide',({body:other,contact:c})=>{
- if(other.mass!==0)return
+ if(other.mass!==0&&!other.target)return
  const zone=(c.bi===b?c.si:c.sj).zone,speed=c.getImpactVelocityAlongNormal()
+ if(!other.target&&speed>2)impact("thud",speed)
  if(speed>(hits.get(zone)?.speed||0)){let hit=diagnosis(zone,speed);if(hit)hits.set(zone,hit)}
  })
  world.addBody(b);actors.push({b,visual});return b
@@ -96,10 +120,23 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  actor([ride],skate?3:11,new V(0,skate?.13:.45,0),skate?[-.4,0,.4].map(x=>[new V(x,.12,0),.115]):[[new V(-.63,.36,0),.35],[new V(.63,.36,0),.35],[new V(.42,1,0),.17]],true)
  body.visible=ride.visible=false
  let elapsed=0,rest=0
- return {hits,center:trunk.position,dispose(){scene.remove(stage);body.visible=ride.visible=true},
+ return {hits,props,center:trunk.position,dispose(){for(const {o} of props)sync(o);scene.remove(stage);body.visible=ride.visible=true},
  advance(dt){
  elapsed+=dt
  world.step(1/180,dt,20)
+ for(const prop of props){
+ const {o,b}=prop
+ sync(o,b)
+ if(!o.flex)continue
+ const lid=o.type==='bin'
+ prop.rate-=dt*(prop.angle*(lid?48:179)+prop.rate*(lid?3:6))
+ prop.angle+=prop.rate*dt
+ if(lid&&prop.angle<0){
+ if(prop.rate< -1)impact('bin',-prop.rate)
+ prop.rate*=-.32;prop.angle=0
+ }
+ o.flex.rotation.z=prop.angle
+ }
  for(let {b,visual} of actors){visual.position.copy(b.position);visual.quaternion.copy(b.quaternion)}
  rest=actors.slice(0,-1).every(({b})=>b.velocity.length()<.55)?rest+dt:0
  return elapsed>5.5||elapsed>1.5&&rest>.32
