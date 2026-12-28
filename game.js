@@ -1,8 +1,44 @@
 import {fall} from './physics.js'
 import * as T from 'three'
-const scene=new T.Scene,cam=new T.PerspectiveCamera(44,1,.03,230),renderer=new T.WebGLRenderer({antialias:true,alpha:true}),V=T.Vector3,pi=Math.PI,rand=Math.random
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+let skate=false
+try{best.textContent=localStorage.wipeBest||0}catch{}
+bmx.onclick=board.onclick=e=>{
+ skate=e.currentTarget===board
+ board.classList.toggle('on',skate);bmx.classList.toggle('on',!skate)
+ document.body.classList.toggle('skating',skate)
+}
+function unavailable(){
+ document.body.classList.remove('playing')
+ menu.hidden=shade.hidden=false;report.hidden=hud.hidden=true
+ start.textContent='3D UNAVAILABLE • RELOAD TO RETRY'
+ start.disabled=true
+ onkeydown=null
+}
+start.onclick=()=>{
+ start.disabled=true
+ try{boot()}catch(error){console.error(error);unavailable()}
+}
+onkeydown=e=>{if(e.code==='Enter'&&!e.repeat)start.click()}
+function boot(){
+const scene=new T.Scene,cam=new T.PerspectiveCamera(44,1,.03,230),renderer=new T.WebGLRenderer({antialias:false,powerPreference:"low-power",alpha:true}),V=T.Vector3,pi=Math.PI,rand=Math.random
 document.body.prepend(renderer.domElement)
-onresize=()=>{renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize()
+let pending=0,last=0,scale=1,slow=0,lost=false
+function queue(){
+ if(!pending&&!lost&&!document.hidden&&state!=='menu')pending=requestAnimationFrame(frame)
+}
+function resize(){
+ const factor=Math.min(1,960/innerWidth,640/innerHeight,Math.sqrt(518400/(innerWidth*innerHeight)))*scale
+ renderer.setSize(Math.max(1,innerWidth*factor|0),Math.max(1,innerHeight*factor|0),false)
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+}
+resize()
+onresize=()=>{resize();queue()}
+renderer.domElement.addEventListener('webglcontextlost',()=>{lost=true;cancelAnimationFrame(pending);unavailable()})
+document.addEventListener('visibilitychange',()=>{
+ cancelAnimationFrame(pending);pending=0;last=performance.now()
+ keys={};drive=brake=false;mouse=0;queue()
+})
 scene.fog=new T.FogExp2(0xffaaa1,.014)
 scene.add(new T.HemisphereLight(0xffeeee,0xbc9bee,1.85))
 let sun=new T.DirectionalLight(0xffda9a,2.1);sun.position.set(6,5,-4);scene.add(sun)
@@ -11,18 +47,10 @@ function put(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
 function group(p=scene,x=0,y=0,z=0){return put(p,new T.Group,x,y,z)}
 function mesh(p,g,c,x,y,z){return put(p,new T.Mesh(g,new T.MeshStandardMaterial({color:c,flatShading:false,roughness:c===steel?.36:.7,metalness:c===steel?.45:0})),x,y,z)}
 function box(p,c,x,y,z,a,b,d){return mesh(p,new T.BoxGeometry(a,b,d),c,x,y,z)}
-function ball(p,c,x,y,z,a,b=a,d=a){let o=mesh(p,new T.SphereGeometry(1,24,16),c,x,y,z);o.scale.set(a,b,d);return o}
-function rod(p,c,r,a,b,t=r){let u=new V(...a),v=new V(...b),m=u.clone().lerp(v,.5),o=mesh(p,new T.CylinderGeometry(t,r,u.distanceTo(v),18),c,...m);o.quaternion.setFromUnitVectors(new V(0,1,0),v.sub(u).normalize());return o}
+function ball(p,c,x,y,z,a,b=a,d=a){let o=mesh(p,new T.SphereGeometry(1,16,10),c,x,y,z);o.scale.set(a,b,d);return o}
+function rod(p,c,r,a,b,t=r){let u=new V(...a),v=new V(...b),m=u.clone().lerp(v,.5),o=mesh(p,new T.CylinderGeometry(t,r,u.distanceTo(v),10),c,...m);o.quaternion.setFromUnitVectors(new V(0,1,0),v.sub(u).normalize());return o}
 function ring(p,c,x,y,z,r,w){return mesh(p,new T.TorusGeometry(r,w,9,40),c,x,y,z)}
 let disk=ball(scene,white,13,8,-62,7);disk.material=new T.MeshBasicMaterial({color:0xffedac,fog:false})
-renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFSoftShadowMap
-sun.castShadow=true
-sun.shadow.mapSize.set(1024,1024)
-Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:65})
-sun.shadow.normalBias=.012
-sun.shadow.bias=-.00018
-scene.add(sun.target)
 const concrete=document.createElement('canvas')
 concrete.width=concrete.height=512
 const ctx=concrete.getContext('2d')
@@ -36,7 +64,7 @@ for(let i=0;i<22;i++){
  ctx.beginPath();ctx.arc(rand()*512,rand()*512,90+rand()*350,1,1+rand()*2);ctx.stroke()
 }
 const grain=new T.CanvasTexture(concrete)
-grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(17,17);grain.anisotropy=4
+grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(17,17);grain.anisotropy=1
 let pad=box(scene,0xb5acb2,0,-.11,0,85,.2,85)
 pad.material.map=grain;pad.receiveShadow=true
 for(let j=-40;j<=40;j+=5){box(scene,0x726883,j,0,0,.018,.003,80);box(scene,0x726883,0,0,j,80,.003,.018)}
@@ -79,7 +107,22 @@ for(let [x,z] of [[3,k*7],[-10,k*26],[26,k*11]]){
 rails.push({x,z});box(scene,pink,x,.82,z,9,.13,.13)
 for(let a of [-4,0,4])box(scene,black,x+a,.4,z,.12,.8,.12)
 }}
-scene.traverse(o=>{if(o.isMesh&&o!==disk&&o!==pad)o.castShadow=true})
+// Batch unmoving park geometry once, leaving the rider and sky separate.
+scene.updateMatrixWorld(true)
+const batches=new Map()
+scene.traverse(o=>{
+ if(!o.isMesh||o===disk||o.material.map)return
+ const key=o.material.color.getHex()
+ if(!batches.has(key))batches.set(key,[])
+ batches.get(key).push(o)
+})
+for(const objects of batches.values()){
+ if(objects.length<2)continue
+ const geometries=objects.map(o=>(o.geometry.index?o.geometry.toNonIndexed():o.geometry).applyMatrix4(o.matrixWorld))
+ scene.add(new T.Mesh(mergeGeometries(geometries),objects[0].material))
+ for(const o of objects)o.removeFromParent()
+}
+
 let wheels=[]
 let root=group(),tilt=group(root),bike=group(tilt),deck=group(tilt),body=group(tilt),shadow=ball(scene,0x211939,0,.008,0,1.25,.012,.44)
 shadow.material.transparent=true;shadow.material.opacity=.15
@@ -101,9 +144,9 @@ for(let k of [-1,1]){
 box(deck,black,0,.13,0,.86,.06,.29)
 ball(bike,black,-.29,.88,0,.17,.055,.09)
 ring(bike,black,-.09,.35,0,.1,.023)
-let skate=false,parts,doll,mouse=0,drive=false,brake=false
+let currentRide=skate,parts,doll,mouse=0,drive=false,brake=false
 function rider(){
-bike.visible=!skate;deck.visible=skate;body.clear()
+bike.visible=!skate;deck.visible=skate;body.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});body.clear()
 let torso=group(body,skate?0:-.26,skate?.96:1.11,0);torso.rotation.z=skate?-.16:-.46
 rod(torso,pink,.224,[0,0,0],[0,.55,0],.255)
 rod(torso,black,.231,[0,-.009,0],[0,.081,0]);ball(torso,black,0,0,0,.202,.13,.213)
@@ -143,12 +186,14 @@ let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=ne
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
 doll?.dispose();doll=null;drive=brake=false;mouse=0
-state=mode;keys={};menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
+if(currentRide!==skate){currentRide=skate;rider()}
+state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
+menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
 p.set(-30,0,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
 cam.position.set(-35,2.55,0)
 }
-reset('menu')
-bmx.onclick=board.onclick=e=>{skate=e.currentTarget===board;board.classList.toggle('on',skate);bmx.classList.toggle('on',!skate);rider()}
+start.disabled=false
+reset('ride')
 start.onclick=retry.onclick=()=>reset('ride');back.onclick=()=>reset('menu')
 function crash(){
  if(state!='ride')return
@@ -217,26 +262,20 @@ hud.innerHTML='<b>'+Math.round(v*3.6)+' KM/H</b>　'+(air?'AIRBORNE　•　F TO
 time+=dt
 if(doll.advance(dt*(time<1?.68:1)))score()
 }}
-let last=performance.now()
 function frame(now){
-let dt=Math.min(.085,(now-last)/1000);last=now
-if(state==='menu'){
-bike.rotation.x=deck.rotation.x=0
-let dist=Math.max(4.3,6.65/cam.aspect)
-cam.position.set(-30+dist*.23,1.08+dist*.12,dist*.97)
-cam.lookAt(-30-dist*cam.aspect*.175,1.07,0)
-disk.position.set(-35,8,-62)
-}else{
+ pending=0
+ if(state==='menu'||document.hidden||lost)return
+ if(now-last<32){queue();return}
+ if(now-last>60&&scale===1&&++slow>=8){scale=.7;resize()}
+ let dt=Math.min(.067,(now-last)/1000);last=now
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
 let target=p.clone().addScaledVector(dir,-5.4);target.y=2.7+p.y*.78
 if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-38,38);target.z=T.MathUtils.clamp(target.z,-38,38)}
 cam.position.lerp(target,.17);focus.copy(p).addScaledVector(dir,1.2);focus.y+=1;if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
 disk.position.set(64,10,-22)
-}
 shadow.visible=!doll&&p.y<.1;shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle
-sun.target.position.copy(doll?doll.center:p)
-sun.position.copy(sun.target.position).add(new V(13,16,-14))
-renderer.render(scene,cam);requestAnimationFrame(frame)
+renderer.render(scene,cam)
+if(state!=='end')queue()
 }
-requestAnimationFrame(frame)
+}
