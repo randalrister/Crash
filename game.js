@@ -1,4 +1,4 @@
-import {crest,bank,obstacles,contact} from './course.js'
+import {ranges,crest,bank,obstacles,contact} from './course.js'
 import {showDamage} from './report.js'
 import {fall} from './physics.js'
 import * as T from 'three'
@@ -29,7 +29,7 @@ start.onclick=()=>{
 }
 onkeydown=e=>{if(e.code==='Enter'&&!e.repeat)start.click()}
 function boot(){
-const scene=new T.Scene,cam=new T.PerspectiveCamera(44,1,.03,230),renderer=new T.WebGLRenderer({antialias:false,powerPreference:"low-power",alpha:true}),V=T.Vector3,pi=Math.PI,rand=Math.random
+const scene=new T.Scene,cam=new T.PerspectiveCamera(44,1,.12,320),renderer=new T.WebGLRenderer({antialias:false,powerPreference:"low-power",alpha:true}),V=T.Vector3,pi=Math.PI,rand=Math.random
 document.body.prepend(renderer.domElement)
 let pending=0,last=0,scale=1,slow=0,lost=false
 function queue(){
@@ -47,7 +47,7 @@ document.addEventListener('visibilitychange',()=>{
  cancelAnimationFrame(pending);pending=0;last=performance.now()
  keys={};mouseSprint=drive=brake=false;mouse=0;queue()
 })
-scene.fog=new T.FogExp2(0xf4e5ce,.007)
+scene.fog=new T.FogExp2(0xf4e5ce,.004)
 scene.add(new T.HemisphereLight(0xe8f1ff,0xb2a699,1.55))
 let sun=new T.DirectionalLight(0xffebcc,2.4);sun.position.set(6,5,-4);scene.add(sun)
 const black=0x20201e,white=0xfff5ea,lime=0xae6437,pink=0x264336,steel=0x69655e
@@ -61,14 +61,14 @@ function ring(p,c,x,y,z,r,w){return mesh(p,new T.TorusGeometry(r,w,9,40),c,x,y,z
 const panorama=new T.TextureLoader().load(document.getElementById('park').src)
 panorama.colorSpace=T.SRGBColorSpace
 panorama.wrapS=T.MirroredRepeatWrapping;panorama.repeat.x=2
-const horizon=new T.Mesh(new T.CylinderGeometry(90,90,99,80,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false}))
+const horizon=new T.Mesh(new T.CylinderGeometry(185,185,196,80,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false}))
 scene.add(horizon)
 const grain=new T.Texture(document.getElementById('slab'))
 grain.colorSpace=T.SRGBColorSpace;grain.needsUpdate=true
-grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(17,17);grain.anisotropy=1
-let pad=box(scene,0xe3e4e5,0,-.11,0,85,.2,85)
+grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(51,51);grain.anisotropy=1
+let pad=box(scene,0xe3e4e5,0,-.11,0,255,.2,255)
 pad.material.map=grain;pad.receiveShadow=true
-for(let j=-40;j<=40;j+=5){box(scene,0x766f63,j,0,0,.018,.003,80);box(scene,0x766f63,0,0,j,80,.003,.018)}
+for(let j=-125;j<=125;j+=5){box(scene,0x766f63,j,0,0,.018,.003,250);box(scene,0x766f63,0,0,j,250,.003,.018)}
 let rails=[],ramps=[]
 const shadeMat=new T.MeshBasicMaterial({color:0x24252b,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide})
 function cast(x,z,w,h){
@@ -79,9 +79,9 @@ function cast(x,z,w,h){
 
 for(let i=0;i<4;i++){
  let side=group();side.rotation.y=i*pi/2
- box(side,0xa59d8d,0,.48,-40,81,1,1);box(side,steel,0,1,-40,81,.05,1)
- for(let j=-40;j<40;j+=4)box(side,steel,j,1.4,-40,.05,1.6,.05)
- box(side,steel,0,2.2,-40,80,.04,.04)
+ box(side,0xa59d8d,0,.48,-125,251,1,1);box(side,steel,0,1,-125,251,.05,1)
+ for(let j=-125;j<125;j+=4)box(side,steel,j,1.4,-125,.05,1.6,.05)
+ box(side,steel,0,2.2,-125,250,.04,.04)
 }
 function ramp(x,z,h,w,d=1){
  let p=group(scene,x,0,z);if(d<0)p.rotation.y=pi
@@ -110,7 +110,7 @@ for(let i=0;i<20;i++)for(let j=0;j<2;j++){
  box(scene,(i+j)%2?white:black,x,bank(x).height+.014,(i-9.5)*.2,.208,.01,.2).rotation.z=Math.atan(bank(x).grade)
 }
 const slopeGeo=new T.BufferGeometry(),vertices=[],uv=[],indices=[]
-for(let i=0;i<=30;i++){
+for(let i=0;i<=-8-crest;i++){
  const x=i+crest,{height,half}=bank(x)
  for(let k of [-1,1]){
  vertices.push(x,height,k*half);uv.push(i/5,k*half/5)
@@ -131,6 +131,19 @@ slopeGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
 slopeGeo.setIndex(indices);slopeGeo.computeVertexNormals()
 const surface=grain.clone();surface.repeat.set(1,1)
 mesh(scene,slopeGeo,0xd5d1cc,0,0,0).material.map=surface
+for(const [i,x] of ranges.entries()){
+ const color=[0x187879,0xbd5d1e,0x9c3335][i]
+ box(scene,color,x,.005,0,3,.012,28)
+ for(const k of [-1,1]){
+ const sign=document.createElement('canvas');sign.width=256;sign.height=96
+ const ctx=sign.getContext('2d')
+ ctx.fillStyle='#'+color.toString(16);ctx.fillRect(0,0,256,96)
+ ctx.fillStyle='white';ctx.font='bold 58px Arial';ctx.textAlign='center';ctx.fillText((x+1)+' M',128,69)
+ const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace
+ const panel=new T.Mesh(new T.PlaneGeometry(5,1.875),new T.MeshBasicMaterial({map}))
+ panel.rotation.x=-pi/2;panel.rotation.z=-pi/2;put(scene,panel,x,.024,k*17)
+ }
+}
 for(const {x,y,z,w,h,d,bottom} of obstacles){
  const concrete=d>.3
  const o=box(scene,concrete?0xd7d2c8:0xc05220,x,y,z,d,h,w)
@@ -143,10 +156,10 @@ for(const {x,y,z,w,h,d,bottom} of obstacles){
  for(let i=-1;i<=1;i+=.4)box(scene,white,x,y,z+i,.15,.15,.17)
  }
 }
-ramp(-4.5,0,2.35,22)
+ramp(-4.5,0,5.25,24)
 
 for(let k of [-1,1]){ramp(8,k*18,1.1,7);ramp(29,k*25,2.2,9,-1)
-for(let [x,z] of [[19,k*10],[26,k*11]]){
+for(let [x,z] of [[27,k*20],[55,k*21]]){
 rails.push({x,z});cast(x-1,z+1.08,9,.11);rod(scene,steel,.066,[x-4.5,.82,z],[x+4.5,.82,z])
 for(let a of [-4,0,4])box(scene,black,x+a,.4,z,.12,.8,.12)
 }}
@@ -198,7 +211,7 @@ function movingShadow(){
  silhouette.visible=!doll
  if(doll)return
  const hill=bank(p.x)
- const inside=p.x>=-38&&p.x<-8&&Math.abs(p.z)<hill.half
+ const inside=p.x>=crest&&p.x<-8&&Math.abs(p.z)<hill.half
  silhouette.position.set(p.x,.018+(inside?hill.height:0),p.z)
  silhouette.rotation.set(-pi/2,0,inside?Math.atan(hill.grade):0,'ZXY')
  root.updateMatrixWorld(true)
@@ -338,7 +351,7 @@ state=mode;last=performance.now();keys={};document.body.classList.toggle('playin
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
 p.set(crest,bank(crest).height,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
 floor=bank(p.x).grade;tilt.rotation.z=Math.atan(floor);dir.set(1,0,0)
-cam.position.set(crest-5,p.y+4.45,.65)
+cam.position.set(crest-5,p.y+6.15,.65)
 }
 start.disabled=false
 reset('ride')
@@ -384,6 +397,27 @@ label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' I
 best.textContent=high=Math.max(points,high);try{localStorage.wipeBest=high}catch{}
 total.innerHTML=points+' <b>PTS</b>';report.hidden=false;list.scrollTop=0;state='end'
 }
+function force(speed,boost,push,braking){
+ const effort=braking?0:boost?11*Math.max(0,1-speed/35):push?5.8*Math.max(0,1-speed/28):0
+ return effort-.12-.002*speed*speed-(braking?13:0)
+}
+// Estimate the range from the lip assuming current throttle and a straight run.
+function estimate(){
+ let speed=v,vertical=vy,height=p.y,offset=p.x+1
+ if(!air){
+ const braking=brake||keys.KeyS||keys.ArrowDown,boost=sprint(),push=drive||keys.KeyW||keys.ArrowUp
+ let grade=floor
+ if(speed<0)return 0
+ for(let x=p.x;x< -1;x+=.4){
+ const next=Math.min(-1,x+.4),g=next>=-8?.75:bank(next).grade
+ const energy=speed**2+2*(next-x)*(force(speed,boost,push,braking)-9.81*grade/(1+grade*grade))
+ if(energy<=0)return 0
+ speed=Math.sqrt(energy*(1+grade*grade)/(1+g*g));grade=g
+ }
+ height=5.25;vertical=speed*.75;offset=0
+ }
+ return Math.max(0,Math.round(offset+speed*dir.x*(vertical+Math.sqrt(vertical**2+19.62*height))/9.81))
+}
 function step(dt){
 if(state==='ride'){
 let steer=+(keys.KeyA||keys.ArrowLeft||false)-(keys.KeyD||keys.ArrowRight||false)
@@ -391,23 +425,29 @@ steer=steer||(Math.abs(mouse)>.12?mouse:0)
 if(!air){
  const braking=brake||keys.KeyS||keys.ArrowDown
  const push=sprint()||drive||keys.KeyW||keys.ArrowUp
- const effort=sprint()?(skate?2.95*(1+.65*Math.sin(phase)):3.95)*Math.max(0,1-Math.abs(v)/(skate?11.5:15.5)):push&&!braking?(skate?1.48:2.12)*Math.max(0,1-Math.abs(v)/(skate?8.6:11.8)):0
- const resistance=(skate?.16:.1)+.005*v*v+(braking?(skate?3.3:5.1):0)
+ const resistance=.12+.002*v*v+(braking?13:0)
+ const effort=force(Math.abs(v),sprint(),push,braking)+resistance
  const speed=v+(effort-9.81*floor/(1+floor*floor))*dt
  v=Math.sign(speed)*Math.max(0,Math.abs(speed)-resistance*dt)
- // Steering is limited by available tire grip and disappears at rest.
- const yaw=steer*Math.sign(v)*Math.min(Math.abs(v)*(skate?.47:.36),5.2/Math.max(.1,Math.abs(v)))
- angle+=yaw*dt
- if(p.x<-8&&Math.abs(angle)<1.1){
- angle=T.MathUtils.clamp(angle,-.54,.54)
- if(!steer)angle*=Math.exp(-4.6*dt)
+ // Aim by nudging across the run. Center the bars quickly on release.
+ if(p.x<=-1&&Math.abs(angle)<1.2){
+ const turn=steer*Math.min(.45,8/Math.max(1,Math.abs(v)))
+ angle+=(turn-angle)*(1-Math.exp(-13*dt))
+ tilt.rotation.x+=(-steer*.32-tilt.rotation.x)*dt*10
+ }else{
+ angle+=steer*Math.sign(v)*Math.min(1.85,Math.abs(v)*.5)*dt
+ tilt.rotation.x+=(-steer*.42-tilt.rotation.x)*dt*9
  }
- tilt.rotation.x+=(-Math.atan(v*yaw/9.81)-tilt.rotation.x)*dt*6
 }
 for(let wheel of wheels)wheel.rotation.z-=v*dt/.36
 root.rotation.y=angle;dir.set(Math.cos(angle),0,-Math.sin(angle));p.addScaledVector(dir,v*dt)
+if(!air&&p.x>=crest&&p.x<=-1){
+ const limit=bank(p.x).half-.36
+ p.z=T.MathUtils.clamp(p.z,-limit,limit)
+ if(Math.abs(p.z)>=limit&&Math.sign(dir.z)===Math.sign(p.z))angle=0
+}
 let y=0,slope=0
-if(p.x<=-8&&p.x>=-38){
+if(p.x<=-8&&p.x>=crest){
  const hill=bank(p.x)
  if(Math.abs(p.z)<=hill.half){y=hill.height;slope=hill.grade*dir.x}
 }
@@ -431,8 +471,7 @@ if(p.y<=y&&vy<=v*slope){
 floor=slope
 tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*8
 
-if(contact(p,skate)||Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
-hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!sprint()?'CREST · 8.1 M':air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
+if(contact(p,skate)||Math.max(Math.abs(p.x),Math.abs(p.z))>123.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
 }else if(state==='crash'){
 time+=dt
 if(doll.advance(dt*(time<1?.68:1)))score()
@@ -446,10 +485,14 @@ function frame(now){
 moveLegs(dt)
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
-let target=p.clone().addScaledVector(dir,-4.8);target.y=2.35+p.y+Math.min(2.1,Math.max(0,(-8-p.x)*.25))
-if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-38,38);target.z=T.MathUtils.clamp(target.z,-38,38)}
-if(!doll)target.add(new V(-dir.z*.65,0,dir.x*.65));cam.position.lerp(target,.28);focus.copy(p).addScaledVector(dir,p.x<-8?3:1.2);focus.y+=p.x<-8?.63:1;if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
-horizon.position.set(cam.position.x,11,cam.position.z)
+if(state==='ride'){
+hud.innerHTML='<b>'+Math.round(Math.abs(v)*Math.hypot(1,air?0:floor)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!sprint()?'CREST · 26.4 M':air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
+if(p.x< -1||air)hud.innerHTML+='<div style="margin-top:7px">EST. LANDING　'+estimate()+' M</div>'
+}
+let target=p.clone().addScaledVector(dir,-4.8);target.y=2.85+p.y+Math.min(3.3,Math.max(0,(-8-p.x)*.32))+(air?3.5:0)
+if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-123,123);target.z=T.MathUtils.clamp(target.z,-123,123)}
+if(!doll)target.add(new V(-dir.z*.65,0,dir.x*.65));cam.position.lerp(target,.47);focus.copy(p).addScaledVector(dir,p.x<-8?3:1.2);focus.y+=p.x<-8?.63:1;if(air&&!doll){focus.addScaledVector(dir,4);focus.y-=Math.min(5,p.y*.24)}if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
+horizon.position.set(cam.position.x,22,cam.position.z)
 shadow.visible=!doll&&p.y<.1;shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle
 movingShadow();renderer.render(scene,cam)
 if(state!=='end')queue()

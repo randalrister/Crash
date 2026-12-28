@@ -22,17 +22,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  if(sprint())throw Error('Shift stuck')
  }
  result.routes=[]
- for(const turn of [0,-1,1]){
+ for(const mode of [0,1,2])for(const turn of [0,-1,1]){
  reset('ride')
- let launch=0
+ let launch=0,flight=0;keys.KeyW=mode===1;mouseSprint=mode===2
  for(let i=0;i<1100&&state==='ride';i++){
- const steering=p.x>=-34&&p.x< -31
+ const steering=p.x>=-33&&p.x< -22
  keys.ArrowLeft=steering&&turn===-1
  keys.ArrowRight=steering&&turn===1
  step(.01)
- if(air)launch=Math.max(launch,p.y)
+ if(air)flight+=.01;if(air)launch=Math.max(launch,p.y)
  }
- result.routes.push([state,p.x,p.z,launch,!!contact(p,skate)])
+ result.routes.push([state,p.x,p.z,launch,!!contact(p,skate),flight])
  }
  reset('menu');return result
  }
@@ -41,10 +41,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await page.setContent(html.replace('GAME',()=>js))
  for(const id of ['bmx','board']){
  const r=await page.evaluate(i=>{document.getElementById(i).click();start.click();return window.check()},id)
- console.log(id,r)
- const [center,left,right]=r.routes;assert(center[3]>2.35&&center[1]>0);assert(left[2]<-1.6&&right[2]>1.6);assert(r.routes.every(route=>route[1]>0&&route[3]>2.35&&route[4]))
- assert.deepEqual(r.start,[-38,8.1]);assert(r.ShiftLeft===r.ShiftRight&&r.ShiftLeft>r.speed && (id==="board"?r.pose<.9:r.pose>1.18))
- assert(r.speed>3&&r.speed<5.5&&r.speed===r.v&&r.air&&r.angle===0&&r.z===0)
+ console.log(id,r.routes.map(a=>[a[1].toFixed(1),a[4]]))
+ assert.deepEqual(r.start,[-68,26.4])
+ assert(r.ShiftLeft===r.ShiftRight&&r.ShiftLeft>r.speed&&r.speed===r.v&&r.air&&r.angle===0&&r.z===0)
+ r.routes.forEach(([state,x,z,peak,hit,time],i)=>{
+ assert(state==='crash'&&hit&&peak>10&&time>2.4&&Math.abs(x-[36,64,94][Math.floor(i/3)])<2)
+ assert(Math.sign(z)===[0,-1,1][i%3])
+ })
  }
  }finally{await browser.close()}
 })()

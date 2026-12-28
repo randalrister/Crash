@@ -37,7 +37,7 @@ header{font:600 13px Arial;letter-spacing:3px}header i{display:none}header span:
 @container (max-width:180px){#report #scan{bottom:auto;top:3px}}
 </style><img hidden id=front src="data:image/jpeg;base64,RIDERPHOTO"><img hidden id=rear src="data:image/jpeg;base64,REARPHOTO"><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
 <div id=shade></div><header><span><i></i> CRASH</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
-<main id=menu><small><b>DOWNHILL · 8.1 M DROP</b></small><h1>Wipeout</h1><p>Aim on the descent. Hit a target after launch.</p>
+<main id=menu><small><b>DOWNHILL · 26.4 M DROP</b></small><h1>Wipeout</h1><p>Coast for 37 m. Accelerate for 65 m. Sprint for 95 m.</p>
 <section><small>CHOOSE YOUR RIDE</small><div id=rides>
 <button id=bmx class=on><svg viewBox="0 0 48 30"><circle cx="10" cy="20" r="8"/><circle cx="38" cy="20" r="8"/><path d="M10 20L18 10H33L23 20H10M23 20L16 6M12 6H21M38 20L31 2H25"/></svg>BMX</button>
 <button id=board><svg viewBox="0 0 48 30"><path d="M2 10L8 15H40L46 10"/><circle cx="12" cy="20" r="3"/><circle cx="36" cy="20" r="3"/></svg>SKATEBOARD</button></div>
