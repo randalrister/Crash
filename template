@@ -16,13 +16,22 @@ footer{bottom:4%;font-size:17px;text-shadow:1px 1px 4px black}kbd{font:16px B;bo
 body:not(.playing) canvas{display:none}
 body:not(.playing){background:#281f39 url(data:image/jpeg;base64,BIKEIMAGE) 70% center/cover no-repeat}
 body.skating:not(.playing){background-image:url(data:image/jpeg;base64,DECKIMAGE)}
-</style>
-<div id=shade></div><header><span><i></i> CRASH CLUB</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
-<main id=menu><small><b>01　 /　 SUNSET PARK</b></small><h1>WIPE<em>OUT!</em></h1><p>Hit the ramps. Break bones. Rack up points.</p>
+body{--l:#f2d7a8;--d:#161916;background:#a8bed1;font:16px Arial,sans-serif}#shade{background:linear-gradient(90deg,#080e0fcc,transparent 68%),linear-gradient(transparent 70%,#070807a6)}
+header{font:600 13px Arial;letter-spacing:3px}header i{display:none}header span:last-child{background:#121413a3;padding:10px}h1{font:500 clamp(58px,7vw,115px)/1.12 Arial;transform:none;text-shadow:none;letter-spacing:-.065em;margin:14px 0}p{font:17px/1.5 Arial;color:#e4e2df}small{font:600 11px Arial;letter-spacing:1.6px}button,.go,#rides button{font:600 14px Arial;transform:none;border-radius:5px;box-shadow:none;letter-spacing:.3px;padding:14px;border-width:1px}button{background:#151815a1}.on{background:#f4dca91f}.go{background:#eee6d6;color:#151714;padding:17px}footer,aside{font:11px Arial;letter-spacing:1px}
+.playing header,.playing footer,.playing aside{display:none}#hud{transform:none;bottom:5%;font:13px Arial;background:#151715bf;border-radius:5px;padding:14px}
+#report:not([hidden]){display:grid;grid-template-columns:47% 53%;grid-template-rows:auto auto minmax(0,1fr) auto auto;top:50%;left:50%;transform:translate(-50%,-50%);height:min(86vh,720px);width:min(94vw,850px);max-height:94vh;background:#161917;border:1px solid #ffffff24;box-shadow:0 0 0 100vmax #1316139e;border-radius:10px;padding:clamp(12px,3vh,30px);gap:8px 0}
+#figure{grid-area:1/1/6/2;display:grid;place-items:center;margin-right:6%;background:#211f20;border-radius:6px;container-type:size}
+#markers{position:relative;width:min(100cqw,66.66cqh);aspect-ratio:2/3;background:url(data:image/jpeg;base64,RIDERPHOTO) center/100% 100%}
+.pin{position:absolute;transform:translate(-50%,-50%);border-radius:100%;padding:0;width:clamp(16px,2.9vh,26px);aspect-ratio:1;font:600 12px Arial;box-shadow:0 0 0 5px #ed74344a,0 0 20px 7px #ef411f55;border:1px solid white}
+.pin.active,.pin:hover,.pin:focus{outline:2px solid white;outline-offset:3px;z-index:2}
+#report>br{display:none}#report h2{font:400 32px Arial}#list div{font:15px Arial;padding:9px 0;border-color:#ffffff1f}#list strong{float:left;margin:3px 10px 0 0;border:1px solid #fff4;width:25px;text-align:center;line-height:25px;border-radius:50%;font-size:12px}#list div:hover,#list div:focus{background:#ffffff12}#list small{font:12px Arial;letter-spacing:.3px;color:#b9bcb9}#report button:not(.pin){padding:12px;width:100%}
+#report button.pin{padding:0;height:clamp(16px,2.9vh,26px)} </style><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
+<div id=shade></div><header><span><i></i> CRASH</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
+<main id=menu><small><b>FREERIDE</b></small><h1>Wipeout</h1><p>Sunset Park, California</p>
 <section><small>CHOOSE YOUR RIDE</small><div id=rides>
 <button id=bmx class=on><svg viewBox="0 0 48 30"><circle cx="10" cy="20" r="8"/><circle cx="38" cy="20" r="8"/><path d="M10 20L18 10H33L23 20H10M23 20L16 6M12 6H21M38 20L31 2H25"/></svg>BMX</button>
 <button id=board><svg viewBox="0 0 48 30"><path d="M2 10L8 15H40L46 10"/><circle cx="12" cy="20" r="3"/><circle cx="36" cy="20" r="3"/></svg>SKATEBOARD</button></div>
-<button class=go id=start>DROP IN　»</button></section></main>
-<div id=hud hidden></div><main id=report hidden><small id=label></small><h2 id=total></h2><div id=list></div><br><button class=go id=retry>RIDE AGAIN　↵</button><center><button id=back>CHANGE RIDE</button></center></main>
+<button class=go id=start>Start ride</button></section></main>
+<div id=hud hidden></div><main id=report hidden><div id=figure><div id=markers></div></div><small id=label></small><h2 id=total></h2><div id=list></div><br><button class=go id=retry>Ride again</button><center><button id=back>Change ride</button></center></main>
 <footer><span><kbd>W S ↑ ↓</kbd> SPEED　　 <kbd>A D ← →</kbd> STEER　　 <kbd>SPACE</kbd> JUMP　　 <kbd>F</kbd> BAIL</span><span><kbd>R</kbd> RESET　　 <kbd>ESC</kbd> MENU</span></footer><aside>HOLD LEFT + MOVE TO DRIVE　 •　 RIGHT TO BRAKE　 •　 SCROLL ↑ JUMP / ↓ BAIL</aside>
 <script>GAME</script>
