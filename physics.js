@@ -1,0 +1,100 @@
+import * as C from 'cannon-es'
+import {Vector3 as V,Group} from 'three'
+const vec=p=>new C.Vec3(p.x,p.y,p.z)
+const table={
+ Head:['Scalp bruise|Split brow|Broken nose|Concussion|Jaw fracture|Skull fracture',[5,9,22,41,64,90]],
+ Back:['Back scrape|Muscle strain|Lumbar sprain|Disc injury|Spinal compression|Broken back',[4,11,20,38,72,100]],
+ Chest:['Chest scrape|Bruised ribs|Strained intercostal|Cracked rib|Broken sternum|Multiple rib fractures',[4,10,17,29,55,78]],
+ Hip:['Hip scrape|Hip bruise|Hip strain|Tailbone fracture|Hip dislocation|Pelvic fracture',[3,8,15,38,61,85]],
+ Shoulder:['Shoulder scrape|Shoulder bruise|Shoulder sprain|Rotator cuff tear|Dislocation|Broken collarbone',[3,7,14,22,31,42]],
+ Arm:['Arm scrape|Biceps bruise|Arm strain|Broken arm|Humerus fracture|Complex arm fracture',[2,6,12,25,34,49]],
+ Elbow:['Elbow graze|Elbow bruise|Elbow sprain|Elbow dislocation|Elbow fracture|Shattered elbow',[3,7,13,24,32,58]],
+ Hand:['Scraped palm|Jammed finger|Wrist sprain|Broken finger|Wrist fracture|Crushed hand',[2,6,11,16,26,48]],
+ Thigh:['Thigh scrape|Thigh bruise|Quad strain|Muscle tear|Femur fracture|Complex femur fracture',[3,7,13,23,55,79]],
+ Knee:['Grazed knee|Bruised knee|Knee sprain|Meniscus tear|Torn ACL|Shattered kneecap',[3,7,14,28,43,52]],
+ Shin:['Shin scrape|Shin bruise|Calf strain|Fibula fracture|Broken leg|Complex tibia fracture',[2,6,13,30,40,64]],
+ Foot:['Scuffed heel|Bruised foot|Ankle sprain|Broken toe|Broken ankle|Heel fracture',[2,5,11,16,38,49]]
+}
+export function diagnosis(zone,speed){
+ const level=[1.35,2.7,4,5.7,8,11].filter(n=>speed>=n).length-1
+ if(level<0)return
+ const [names,points]=table[zone.split(' ').pop()]
+ return {zone,speed,name:names.split('|')[level],points:points[level]}
+}
+export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
+ const world=new C.World({gravity:new C.Vec3(0,-9.81,0)})
+ world.solver.iterations=16
+ world.defaultContactMaterial.friction=.57
+ world.defaultContactMaterial.restitution=.14
+ const hits=new Map(),actors=[],stage=new Group()
+ scene.add(stage)
+ function solid(x,y,z,a,b,c,angle=0){
+ const o=new C.Body({mass:0,shape:new C.Box(new C.Vec3(a/2,b/2,c/2)),position:new C.Vec3(x,y,z)})
+ o.quaternion.setFromEuler(0,0,angle);world.addBody(o)
+ }
+ solid(0,-1,0,120,2,120)
+ for(let k of [-40,40]){solid(k,3,0,1,6,81);solid(0,3,k,81,6,1)}
+ for(let {x,z} of rails){solid(x,.82,z,9,.13,.13);for(let k of [-4,0,4])solid(x+k,.4,z,.12,.8,.12)}
+ for(let {x,z,h,w,d} of ramps){
+ const a=Math.atan2(h*d,7)
+ solid(x+.1*Math.sin(a),h/2-.1*Math.cos(a),z,Math.hypot(7,h),.2,w,a)
+ solid(x+d*3.45,h/2,z,.1,h,w)
+ for(let j=1;j<15;j++)solid(x+d*(j*.45-3.5),h*j/32,z,.45,h*j/16,w)
+ }
+ body.updateWorldMatrix(true,true)
+ const at=p=>body.localToWorld(p.clone()),q=body.getWorldQuaternion(body.quaternion.clone())
+ function actor(objects,mass,center,samples,vehicle=false){
+ const origin=at(center),visual=new Group()
+ stage.add(visual);visual.position.copy(origin);visual.quaternion.copy(q)
+ for(let obj of objects){
+ const copy=obj.clone()
+ obj.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale)
+ stage.add(copy);visual.attach(copy)
+ }
+ const b=new C.Body({mass,position:vec(origin),velocity:vec(velocity),angularDamping:.44,linearDamping:.06,collisionFilterGroup:vehicle?4:2,collisionFilterMask:vehicle?1:3})
+ b.quaternion.copy(q)
+ b.angularVelocity.copy(vec(new V(spin,vehicle?2:.4,vehicle?-2:-4).applyQuaternion(q)))
+ if(vehicle){b.velocity.scale(.62,b.velocity);b.angularVelocity.x+=4}
+ for(let [point,r,zone] of samples){
+ const shape=new C.Sphere(r);shape.zone=zone
+ b.addShape(shape,vec(point.clone().sub(center)))
+ }
+ if(!vehicle)b.addEventListener('collide',({body:other,contact:c})=>{
+ if(other.mass!==0)return
+ const zone=(c.bi===b?c.si:c.sj).zone,speed=c.getImpactVelocityAlongNormal()
+ if(speed>(hits.get(zone)?.speed||0)){let hit=diagnosis(zone,speed);if(hit)hits.set(zone,hit)}
+ })
+ world.addBody(b);actors.push({b,visual});return b
+ }
+ function joint(a,b,point,axis,limit){
+ const pivot=vec(at(point)),ax=vec(axis.normalize())
+ const constraint=new C.ConeTwistConstraint(a,b,{pivotA:a.pointToLocalFrame(pivot),pivotB:b.pointToLocalFrame(pivot),axisA:ax,axisB:ax,angle:limit,twistAngle:.38,collideConnected:false,maxForce:1e5})
+ // Cannon generates non-unit tangent axes. Normalize before solving twist limits to prevent artificial acceleration.
+ const update=constraint.update.bind(constraint)
+ constraint.update=()=>{update();constraint.twistEquation.axisA.normalize();constraint.twistEquation.axisB.normalize()}
+ world.addConstraint(constraint)
+ }
+ const {torso,head,limbs}=parts
+ const local=(x,y,z)=>new V(x,y,z).applyQuaternion(torso.quaternion).add(torso.position)
+ const trunk=actor([torso],28,local(0,.28,0),[[local(0,.05,0),.207,'Hip'],[local(-.074,.39,0),.184,'Back'],[local(.074,.39,0),.184,'Chest']])
+ const skull=actor([head],5,local(.04,.84,0),[[local(.04,.84,0),.225,'Head']])
+ joint(trunk,skull,local(0,.63,0),new V(0,1,0),.55)
+ for(let {upper,lower,a,b,c,arm,side} of limbs){
+ const interp=(u,v,k)=>u.clone().lerp(v,k),r=arm?.085:.107
+ const first=actor(upper,arm?2.7:8,interp(a,b,.5),[[a,r,side+(arm?'Shoulder':'Hip')],[interp(a,b,.55),r,side+(arm?'Arm':'Thigh')]])
+ const second=actor(lower,arm?2:5,interp(b,c,.57),[[b,r,side+(arm?'Elbow':'Knee')],[interp(b,c,.5),r*.94,side+(arm?'Arm':'Shin')],[c,arm?.087:.109,side+(arm?'Hand':'Foot')]])
+ joint(trunk,first,a,b.clone().sub(a),arm?1.55:1.1)
+ joint(first,second,b,c.clone().sub(a),1.12)
+ }
+ actor([ride],skate?3:11,new V(0,skate?.13:.45,0),skate?[-.4,0,.4].map(x=>[new V(x,.12,0),.115]):[[new V(-.63,.36,0),.35],[new V(.63,.36,0),.35],[new V(.42,1,0),.17]],true)
+ body.visible=ride.visible=false
+ let elapsed=0,rest=0
+ return {hits,center:trunk.position,dispose(){scene.remove(stage);body.visible=ride.visible=true},
+ advance(dt){
+ elapsed+=dt
+ world.step(1/180,dt,20)
+ for(let {b,visual} of actors){visual.position.copy(b.position);visual.quaternion.copy(b.quaternion)}
+ rest=actors.slice(0,-1).every(({b})=>b.velocity.length()<.55)?rest+dt:0
+ return elapsed>5.5||elapsed>1.5&&rest>.32
+ }}
+}

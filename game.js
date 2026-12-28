@@ -1,3 +1,4 @@
+import {fall} from './physics.js'
 import * as T from 'three'
 const scene=new T.Scene,cam=new T.PerspectiveCamera(44,1,.03,230),renderer=new T.WebGLRenderer({antialias:true,alpha:true}),V=T.Vector3,pi=Math.PI,rand=Math.random
 document.body.prepend(renderer.domElement)
@@ -8,13 +9,36 @@ let sun=new T.DirectionalLight(0xffda9a,2.1);sun.position.set(6,5,-4);scene.add(
 const black=0x171629,white=0xfff5ea,lime=0xcaff10,pink=0xff365c,steel=0x514c69
 function put(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
 function group(p=scene,x=0,y=0,z=0){return put(p,new T.Group,x,y,z)}
-function mesh(p,g,c,x,y,z){return put(p,new T.Mesh(g,new T.MeshStandardMaterial({color:c,flatShading:true})),x,y,z)}
+function mesh(p,g,c,x,y,z){return put(p,new T.Mesh(g,new T.MeshStandardMaterial({color:c,flatShading:false,roughness:c===steel?.36:.7,metalness:c===steel?.45:0})),x,y,z)}
 function box(p,c,x,y,z,a,b,d){return mesh(p,new T.BoxGeometry(a,b,d),c,x,y,z)}
-function ball(p,c,x,y,z,a,b=a,d=a){let o=mesh(p,new T.SphereGeometry(1,12,9),c,x,y,z);o.scale.set(a,b,d);return o}
-function rod(p,c,r,a,b,t=r){let u=new V(...a),v=new V(...b),m=u.clone().lerp(v,.5),o=mesh(p,new T.CylinderGeometry(t,r,u.distanceTo(v),10),c,...m);o.quaternion.setFromUnitVectors(new V(0,1,0),v.sub(u).normalize());return o}
+function ball(p,c,x,y,z,a,b=a,d=a){let o=mesh(p,new T.SphereGeometry(1,24,16),c,x,y,z);o.scale.set(a,b,d);return o}
+function rod(p,c,r,a,b,t=r){let u=new V(...a),v=new V(...b),m=u.clone().lerp(v,.5),o=mesh(p,new T.CylinderGeometry(t,r,u.distanceTo(v),18),c,...m);o.quaternion.setFromUnitVectors(new V(0,1,0),v.sub(u).normalize());return o}
 function ring(p,c,x,y,z,r,w){return mesh(p,new T.TorusGeometry(r,w,9,40),c,x,y,z)}
 let disk=ball(scene,white,13,8,-62,7);disk.material=new T.MeshBasicMaterial({color:0xffedac,fog:false})
-box(scene,0x998ca3,0,-.11,0,85,.2,85)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+sun.castShadow=true
+sun.shadow.mapSize.set(1024,1024)
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:65})
+sun.shadow.normalBias=.012
+sun.shadow.bias=-.00018
+scene.add(sun.target)
+const concrete=document.createElement('canvas')
+concrete.width=concrete.height=512
+const ctx=concrete.getContext('2d')
+ctx.fillStyle='#dfdedc';ctx.fillRect(0,0,512,512)
+for(let j=0;j<42000;j++){
+ ctx.fillStyle=rand()<.5?'#221e371b':'#ffffff67'
+ ctx.fillRect(rand()*512,rand()*512,rand()*2,rand()*2)
+}
+for(let i=0;i<22;i++){
+ ctx.strokeStyle='#342b4012';ctx.lineWidth=rand()*4
+ ctx.beginPath();ctx.arc(rand()*512,rand()*512,90+rand()*350,1,1+rand()*2);ctx.stroke()
+}
+const grain=new T.CanvasTexture(concrete)
+grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(17,17);grain.anisotropy=4
+let pad=box(scene,0xb5acb2,0,-.11,0,85,.2,85)
+pad.material.map=grain;pad.receiveShadow=true
 for(let j=-40;j<=40;j+=5){box(scene,0x726883,j,0,0,.018,.003,80);box(scene,0x726883,0,0,j,80,.003,.018)}
 let rails=[],ramps=[]
 for(let i=0;i<4;i++){
@@ -22,7 +46,12 @@ for(let i=0;i<4;i++){
  box(side,steel,0,.48,-40,81,1,1);box(side,pink,0,1,-40,81,.1,1)
  for(let j=-40;j<40;j+=4){
  let h=3+rand()*13
- box(side,0x564678,j,h/2-1,-57-rand()*9,4,h,6)
+ let block=box(side,0x564678,j,h/2-1,-57-rand()*9,4,h,6)
+let windows=document.createElement('canvas');windows.width=64;windows.height=192
+let g=windows.getContext('2d');g.fillStyle='#494766';g.fillRect(0,0,64,192)
+for(let row=4;row<190;row+=12)for(let col=3;col<60;col+=10){
+g.fillStyle=rand()<.14?'#f6b47e':'#30314f';g.fillRect(col,row,6,7)}
+block.material.color.set(0xffffff);block.material.map=new T.CanvasTexture(windows);block.material.map.colorSpace=T.SRGBColorSpace
  if(j%16)continue
  let palm=group(side,j,0,-42),y=8+rand()*5
  rod(palm,black,.32,[0,0,0],[1,y,0],.14)
@@ -37,7 +66,7 @@ function ramp(x,z,h,w,d=1){
  let s=new T.Shape;s.moveTo(-3.5,0);s.lineTo(3.5,h);s.lineTo(3.5,0)
  mesh(p,new T.ExtrudeGeometry(s,{depth:w,bevelEnabled:false}),steel,0,0,-w/2)
  let top=group(p,0,h/2,0);top.rotation.z=angle
- box(top,0x433e60,0,0,0,len,.04,w)
+ box(top,0x433e60,0,0,0,len,.04,w).receiveShadow=true
  for(let k of [-1,1]){
  box(top,pink,0,.025,k*(w/2-.13),len,.02,.25)
  for(let j=-1;j<=1;j++)box(top,lime,j*.95,.03,k*.54,.23,.02,1.32).rotation.y=-k*.57
@@ -50,11 +79,14 @@ for(let [x,z] of [[3,k*7],[-10,k*26],[26,k*11]]){
 rails.push({x,z});box(scene,pink,x,.82,z,9,.13,.13)
 for(let a of [-4,0,4])box(scene,black,x+a,.4,z,.12,.8,.12)
 }}
+scene.traverse(o=>{if(o.isMesh&&o!==disk&&o!==pad)o.castShadow=true})
+let wheels=[]
 let root=group(),tilt=group(root),bike=group(tilt),deck=group(tilt),body=group(tilt),shadow=ball(scene,0x211939,0,.008,0,1.25,.012,.44)
-shadow.material.transparent=true;shadow.material.opacity=.44
+shadow.material.transparent=true;shadow.material.opacity=.15
 for(let x of [-.63,.63]){
  ring(bike,black,x,.36,0,.31,.055);ring(bike,steel,x,.36,0,.26,.018)
- for(let i=0;i<10;i++){let a=i*pi/10;box(bike,steel,x,.36,0,.51,.009,.009).rotation.z=a}
+ let hub=group(bike,x,.36,0);wheels.push(hub);box(hub,white,0,.257,0,.08,.018,.023)
+ for(let i=0;i<16;i++){let a=i*pi/16;box(hub,steel,0,0,0,.51,.006,.006).rotation.z=a}
  rod(bike,black,.046,[x,.36,-.17],[x,.36,.17])
 }
 for(let k of [-1,1]){
@@ -69,38 +101,48 @@ for(let k of [-1,1]){
 box(deck,black,0,.13,0,.86,.06,.29)
 ball(bike,black,-.29,.88,0,.17,.055,.09)
 ring(bike,black,-.09,.35,0,.1,.023)
-let skate=false
+let skate=false,parts,doll,mouse=0,drive=false,brake=false
 function rider(){
 bike.visible=!skate;deck.visible=skate;body.clear()
 let torso=group(body,skate?0:-.26,skate?.96:1.11,0);torso.rotation.z=skate?-.16:-.46
 rod(torso,pink,.224,[0,0,0],[0,.55,0],.255)
-rod(torso,black,.23,[0,0,0],[0,.08,0])
+rod(torso,black,.231,[0,-.009,0],[0,.081,0]);ball(torso,black,0,0,0,.202,.13,.213)
 ball(torso,pink,-.14,.52,0,.19,.14,.26)
-ball(torso,0xca7650,.04,.79,0,.2,.22,.19)
-ball(torso,black,.03,.875,0,.237,.2,.228)
-ball(torso,lime,.03,.93,0,.24,.17,.235)
-box(torso,black,.195,.81,0,.13,.092,.33)
+rod(torso,0xac593c,.106,[0,.48,0],[.038,.73,0])
+let head=group(torso)
+parts={torso,head,limbs:[]}
+ball(head,0xb76c49,.04,.79,0,.173,.221,.166)
+ball(head,black,.03,.875,0,.204,.185,.198)
+ball(head,lime,.03,.923,0,.21,.16,.206).material.roughness=.27
+ball(head,black,.166,.81,0,.067,.063,.164)
+for(let k of [-1,1]){
+ ball(head,0xc17f59,.008,.765,k*.163,.032,.048,.019)
+ rod(head,black,.011,[.02,.85,k*.183],[.1,.61,k*.087])
+ for(let j of [-1,0,1])ball(head,black,.04+j*.07,1.032,k*.126,.026,.012,.014)
+ ball(torso,0xbf163b,-.092,.52,k*.13,.157,.121,.112)
+}
 for(let k of [-1,1]){
 let knee=[skate?k*.25+.12:.145,skate?.58:.79+k*.08,k*.165],foot=[skate?k*.295:-.09+k*.16,skate?.24:.46+k*.08,k*(skate?.065:.16)]
+let startIndex=body.children.length
 rod(body,black,.144,[torso.position.x,torso.position.y,k*.104],knee,.112)
 rod(body,0x302e48,.115,knee,foot,.078)
 let shoe=group(body,...foot);if(skate)shoe.rotation.y=1.3
 box(shoe,white,.04,-.062,0,.31,.045,.16);box(shoe,black,.04,0,0,.3,.105,.15);box(shoe,lime,.04,0,0,.13,.035,.16)
 let shoulder=[skate?.08:-.04,skate?1.4:1.54,k*.225],elbow=[skate?k*.33:.105,skate?1.23:1.25,k*.38],hand=skate?[k*.62,1.14,k*.48]:[.46,1.18,k*.31]
 rod(body,pink,.112,shoulder,elbow,.093);rod(body,pink,.094,elbow,hand,.068);ball(body,black,...hand,.084)
-}}
+let [thigh,shin,boot,sleeve,cuff,glove]=body.children.slice(startIndex)
+let side=k>0?'Right ':'Left '
+let array=x=>new V(...x)
+parts.limbs.push({upper:[thigh],lower:[shin,boot,ball(body,black,...knee,.111)],a:new V(torso.position.x,torso.position.y,k*.104),b:array(knee),c:array(foot),arm:false,side},
+{upper:[sleeve,ball(body,pink,...shoulder,.11)],lower:[cuff,glove,ball(body,pink,...elbow,.092)],a:array(shoulder),b:array(elbow),c:array(hand),arm:true,side})
+}
+root.traverse(o=>{if(o.isMesh)o.castShadow=true})
+}
 rider()
-const injuries=[
-'Grass burn|Scraped palm|Bruised shin|Split lip|Black eye|Stubbed toe|Grazed knee|Bruised elbow|Bloody nose|Road rash|Bruised hip|Split eyebrow',
-'Jammed finger|Chipped tooth|Sprained thumb|Twisted ankle|Pulled hamstring|Wrist sprain|Neck strain|Broken toe|Broken finger|Bruised rib|Torn calf muscle|Sprained knee',
-'Broken nose|Knocked-out tooth|Dislocated elbow|Broken arm|Fractured wrist|Dislocated shoulder|Broken hand|Cracked rib|Torn biceps|Broken foot|Whiplash|Torn meniscus',
-'Broken collarbone|Broken ankle|Broken jaw|Broken leg|Concussion|Shattered kneecap|Torn ACL|Fractured heel|Broken shoulder blade|Broken tailbone|Cracked cheekbone|Torn Achilles',
-'Fractured sternum|Dislocated hip|Crushed wrist|Fractured eye socket|Torn rotator cuff|Multiple broken ribs|Fractured femur|Ruptured tendon|Crushed ankle|Shattered elbow',
-'Fractured pelvis|Skull fracture|Collapsed lung|Broken back|Spinal compression|Crushed vertebra|Complex spinal fracture|Shattered hip'
-].map(s=>s.split('|'))
-let state='menu',keys={},angle,v,vy,floor,air,time,impact,high=0,p=root.position,dir=new V,focus=new V
+let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=new V,focus=new V
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
+doll?.dispose();doll=null;drive=brake=false;mouse=0
 state=mode;keys={};menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
 p.set(-30,0,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
 cam.position.set(-35,2.55,0)
@@ -108,7 +150,24 @@ cam.position.set(-35,2.55,0)
 reset('menu')
 bmx.onclick=board.onclick=e=>{skate=e.currentTarget===board;board.classList.toggle('on',skate);bmx.classList.toggle('on',!skate);rider()}
 start.onclick=retry.onclick=()=>reset('ride');back.onclick=()=>reset('menu')
-function crash(power){if(state!='ride')return;impact=power;state='crash';hud.hidden=true;time=0;vy=Math.max(3,vy*.45);v*=.58}
+function crash(){
+ if(state!='ride')return
+ let velocity=dir.clone().multiplyScalar(v)
+ velocity.y=air?vy:Math.min(4,v*floor)+.8
+ doll=fall({scene,body,parts,ride:skate?deck:bike,skate,ramps,rails,velocity,spin:tilt.rotation.x*7+1.3})
+ state='crash';hud.hidden=true;time=0
+}
+function jump(){if(state==='ride'&&!air){air=true;vy=skate?7:6}}
+oncontextmenu=e=>e.preventDefault()
+onmousedown=e=>{
+ if(state!=='ride')return
+ if(e.button===0){drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
+ if(e.button===2)brake=true
+ if(e.button===1){e.preventDefault();crash()}
+}
+onmousemove=e=>{if(state==='ride'&&drive)mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
+onmouseup=e=>{if(!e.button){drive=false;mouse=0}if(e.button===2)brake=false}
+onwheel=e=>{if(state==='ride'){e.preventDefault();if(e.deltaY<0)jump();else if(e.deltaY>0)crash()}}
 onkeydown=e=>{
 if(e.repeat)return
 let k=e.code;keys[k]=true
@@ -116,55 +175,47 @@ if(['Space','Enter','ArrowUp','ArrowDown'].includes(k))e.preventDefault()
 if(k=='Escape')reset('menu')
 if(k=='KeyR'||k=='Enter'&&state!='ride')reset('ride')
 if(state!='ride')return
-if(k=='Space'&&!air){air=true;vy=skate?7:6}
-if(k=='KeyF'&&(v>1||air))crash(v+Math.sqrt(38*p.y)+Math.abs(vy)*.4)
+if(k=='Space')jump()
+if(k=='KeyF')crash()
 }
-onkeyup=e=>keys[e.code]=false;onblur=()=>keys={}
+onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};drive=brake=false;mouse=0}
 function score(){
-let points=0,used=new Set,n=Math.min(11,1+Math.floor(impact/4))
-list.innerHTML=''
-while(used.size<n){
-let tier=Math.min(5,Math.floor(rand()*(1+impact/6.7))),row=injuries[tier],i=Math.floor(rand()*row.length),name=row[i]
-if(used.has(name))continue
-used.add(name)
-let val=[2,9,22,37,55,85][tier]+(tier===5?5*i:i)
-points+=val;list.innerHTML+='<div>'+name+'<b>+'+val+'</b></div>'
+let points=0,entries=[...doll.hits.values()].sort((a,b)=>b.points-a.points),n=entries.length
+list.innerHTML=n?'':'No significant impact'
+for(let {zone,name,speed,points:val} of entries){
+ points+=val;list.innerHTML+='<div><b>+'+val+'</b>'+name+'<br><small>'+zone+' · '+speed.toFixed(1)+' m/s</small></div>'
 }
 label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' INJURY':' INJURIES')
 best.textContent=high=Math.max(points,high);try{localStorage.wipeBest=high}catch{}
-total.innerHTML=points+' <b>PTS</b>';report.hidden=false;state='end'
+total.innerHTML=points+' <b>PTS</b>';report.hidden=false;list.scrollTop=0;state='end'
 }
 function step(dt){
 if(state==='ride'){
 let steer=+(keys.KeyA||keys.ArrowLeft||false)-(keys.KeyD||keys.ArrowRight||false)
+steer=steer||(Math.abs(mouse)>.12?mouse:0)
 angle+=steer*dt*(air?.65:skate?2.45:2)
-v=T.MathUtils.clamp(v+dt*(air?0:keys.KeyS||keys.ArrowDown?-20:keys.KeyW||keys.ArrowUp?skate?10:12:-2),0,skate?18:22)
+v=T.MathUtils.clamp(v+dt*(air?0:brake||keys.KeyS||keys.ArrowDown?-20:drive||keys.KeyW||keys.ArrowUp?skate?10:12:-2),0,skate?18:22)
+for(let wheel of wheels)wheel.rotation.z-=v*dt/.36
 root.rotation.y=angle;dir.set(Math.cos(angle),0,-Math.sin(angle));p.addScaledVector(dir,v*dt)
 let y=0,slope=0
 for(let r of ramps){
 let x=(p.x-r.x)*r.d
 if(Math.abs(x)<=3.5&&Math.abs(p.z-r.z)<r.w/2){y=(x+3.5)*r.h/7;slope=r.h/7*r.d*dir.x}
 }
-if(y>p.y+.32){crash(v+7);return}
+if(y>p.y+.32){crash();return}
 if(!air&&p.y>y+.18){air=true;vy=v*Math.max(0,floor)}
 if(air){
-vy-=19*dt;p.y+=vy*dt
-if(p.y<=y&&vy<=0){air=false;p.y=y;if(vy<-10)crash(v*.8-vy*1.35);vy=0}
+vy-=12*dt;p.y+=vy*dt
+if(p.y<=y&&vy<=0){p.y=y;if(vy<-10){crash();return}air=false;vy=0}
 }else p.y=y
 floor=slope
 tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*8
 tilt.rotation.x+=(steer*.24-tilt.rotation.x)*dt*7
-if(Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash(v*1.35+4)
+if(Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
 hud.innerHTML='<b>'+Math.round(v*3.6)+' KM/H</b>　'+(air?'AIRBORNE　•　F TO BAIL':skate?'SKATEBOARD':'BMX')
 }else if(state==='crash'){
-time+=dt;v*=Math.exp(-1.45*dt);p.addScaledVector(dir,v*dt);vy-=19*dt;p.y+=vy*dt
-if(p.y<0){p.y=0;vy=-vy*.28}
-tilt.rotation.set(0,0,0)
-body.position.x=Math.min(time*2,1.8);body.position.y=.97*Math.min(1,time*3)
-body.rotation.z=-Math.min(1,time/1.25)*2.5*pi
-bike.rotation.x=deck.rotation.x=Math.min(time*3,1.5)
-bike.position.y=deck.position.y=.14*Math.min(time*3,1)
-if(time>2.15&&p.y<.1)score()
+time+=dt
+if(doll.advance(dt*(time<1?.68:1)))score()
 }}
 let last=performance.now()
 function frame(now){
@@ -179,11 +230,13 @@ disk.position.set(-35,8,-62)
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
 let target=p.clone().addScaledVector(dir,-5.4);target.y=2.7+p.y*.78
-if(state==='crash'||state==='end'){target.copy(p).add(new V(1,2.2,5));target.y=2.2+p.y}
-cam.position.lerp(target,.17);focus.copy(p).addScaledVector(dir,1.2);focus.y+=1;cam.lookAt(focus)
+if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-38,38);target.z=T.MathUtils.clamp(target.z,-38,38)}
+cam.position.lerp(target,.17);focus.copy(p).addScaledVector(dir,1.2);focus.y+=1;if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
 disk.position.set(64,10,-22)
 }
-shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle
+shadow.visible=!doll&&p.y<.1;shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle
+sun.target.position.copy(doll?doll.center:p)
+sun.position.copy(sun.target.position).add(new V(13,16,-14))
 renderer.render(scene,cam);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
