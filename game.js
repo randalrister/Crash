@@ -5,12 +5,11 @@ import {showDamage} from './report.js'
 import {fall} from './physics.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-const shifts=new Set()
-function shiftCode(e){return e.code==='ShiftLeft'||e.code==='ShiftRight'?e.code:e.key==='Shift'?(e.location===2?'ShiftRight':'ShiftLeft'):null}
-addEventListener('keydown',e=>{const key=shiftCode(e);if(key)shifts.add(key)})
-addEventListener('keyup',e=>shifts.delete(shiftCode(e)))
-addEventListener('blur',()=>shifts.clear())
-document.addEventListener('visibilitychange',()=>{if(document.hidden)shifts.clear()})
+const forward=new Set()
+addEventListener('keydown',e=>{if(e.code==='KeyW'||e.code==='ArrowUp')forward.add(e.code)})
+addEventListener('keyup',e=>forward.delete(e.code))
+addEventListener('blur',()=>forward.clear())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)forward.clear()})
 let skate=false
 try{best.textContent=localStorage.wipeBest||0}catch{}
 bmx.onclick=board.onclick=e=>{
@@ -47,7 +46,7 @@ onresize=()=>{resize();queue()}
 renderer.domElement.addEventListener('webglcontextlost',()=>{lost=true;cancelAnimationFrame(pending);unavailable()})
 document.addEventListener('visibilitychange',()=>{
  cancelAnimationFrame(pending);pending=0;last=performance.now()
- keys={};mouseSprint=drive=brake=false;mouse=0;queue()
+ keys={};drive=brake=false;mouse=0;queue()
 })
 scene.fog=new T.FogExp2(0xf4e5ce,.004)
 scene.add(new T.HemisphereLight(0xe8f1ff,0xb2a699,1.55))
@@ -110,6 +109,11 @@ box(scene,steel,crest-.74,bank(crest).height-.09,0,1.48,.18,4)
 for(let i=0;i<20;i++)for(let j=0;j<2;j++){
  const x=crest+1.35+.2*j
  box(scene,(i+j)%2?white:black,x,bank(x).height+.014,(i-9.5)*.2,.208,.01,.2).rotation.z=Math.atan(bank(x).grade)
+}
+// A timing cue for the middle landing row.
+for(const x of [-27,-26.5,-26]){
+ const hill=bank(x)
+ box(scene,0xff8b19,x,hill.height+.022,0,.23,.016,2*hill.half).rotation.z=Math.atan(hill.grade)
 }
 const slopeGeo=new T.BufferGeometry(),vertices=[],uv=[],indices=[]
 for(let i=0;i<=-8-crest;i++){
@@ -262,11 +266,11 @@ function dress(bone,leg,lower){
  bone.material.map=skins[1].map;bone.material.color.set(0xffffff)
  bone.material.emissiveMap=skins[1].map;bone.material.emissive.set(0x777777)
 }
-let power=0,mouseSprint=false
-function sprint(){return !air&&!brake&&!keys.KeyS&&!keys.ArrowDown&&(shifts.size>0||mouseSprint)}
+let power=0
+function accelerating(){return !air&&!brake&&!keys.KeyS&&!keys.ArrowDown&&(forward.size>0||keys.KeyW||keys.ArrowUp||drive)}
 function moveLegs(dt){
  if(doll)return
- const hard=sprint(),pushing=!air&&(hard||drive||keys.ArrowUp||keys.KeyW)&&v>.1
+ const hard=accelerating(),pushing=hard&&v>.1
  power+=((hard?1:0)-power)*Math.min(1,dt*7)
  if(pushing)phase+=dt*(skate?4.8+power*2:Math.min(8+power*3,2*v+power*3))
  const torso=parts.torso
@@ -337,7 +341,7 @@ let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=ne
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
  mix();if(mode==="ride")enable()
-phase=power=0;doll?.dispose();doll=null;mouseSprint=drive=brake=false;mouse=0
+phase=power=0;doll?.dispose();doll=null;drive=brake=false;mouse=0
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
@@ -359,12 +363,12 @@ function jump(){if(state==='ride'&&!air){air=true;vy=v*floor+(skate?2.25:1.9)}}
 oncontextmenu=e=>e.preventDefault()
 onmousedown=e=>{
  if(state!=='ride'||e.target.id==='audioSwitch')return
- if(e.button===0){mouseSprint=e.detail>=2;drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
+ if(e.button===0){drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
  if(e.button===2)brake=true
  if(e.button===1){e.preventDefault();crash()}
 }
 onmousemove=e=>{if(state==='ride'&&drive)mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
-onmouseup=e=>{if(!e.button){mouseSprint=drive=false;mouse=0}if(e.button===2)brake=false}
+onmouseup=e=>{if(!e.button){drive=false;mouse=0}if(e.button===2)brake=false}
 onwheel=e=>{if(state==='ride'){e.preventDefault();if(e.deltaY<0)jump();else if(e.deltaY>0)crash()}}
 onkeydown=e=>{
 if(e.repeat||state==='end'&&e.target.tagName==='BUTTON'&&['Space','Enter'].includes(e.code))return
@@ -376,7 +380,7 @@ if(state!='ride')return
 if(k=='Space')jump()
 if(k=='KeyF')crash()
 }
-onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};mouseSprint=drive=brake=false;mouse=0}
+onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};drive=brake=false;mouse=0}
 function score(){
 let points=0,entries=[...doll.hits.values()].sort((a,b)=>b.points-a.points),n=entries.length
 list.innerHTML=n?'':'No significant impact'
@@ -386,23 +390,25 @@ for(let {zone,name,speed,points:val} of entries){
 }
 showDamage(entries)
 label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' INJURY':' INJURIES')
+const wrecks=doll.props.filter(prop=>prop.broken).map(({o})=>({bin:'Dumpster lid torn off',cart:'Cart smashed',table:'Table splintered',car:'Windows shattered',crate:'Crates smashed'})[o.type])
+if(wrecks.length)label.textContent+=' · '+wrecks.join(' + ')
 best.textContent=high=Math.max(points,high);try{localStorage.wipeBest=high}catch{}
 total.innerHTML=points+' <b>PTS</b>';report.hidden=false;list.scrollTop=0;state='end'
 }
-function force(speed,boost,push,braking){
- const effort=braking?0:boost?11*Math.max(0,1-speed/35):push?5.8*Math.max(0,1-speed/28):0
+function force(speed,boost,braking){
+ const effort=braking?0:boost?11*Math.max(0,1-speed/35):0
  return effort-.12-.002*speed*speed-(braking?13:0)
 }
 // Estimate the range from the lip assuming current throttle and a straight run.
 function estimate(){
  let speed=v,vertical=vy,height=p.y,offset=p.x+1
  if(!air){
- const braking=brake||keys.KeyS||keys.ArrowDown,boost=sprint(),push=drive||keys.KeyW||keys.ArrowUp
+ const braking=brake||keys.KeyS||keys.ArrowDown,boost=accelerating()
  let grade=floor
  if(speed<0)return 0
  for(let x=p.x;x< -1;x+=.4){
  const next=Math.min(-1,x+.4),g=next>=-8?.75:bank(next).grade
- const energy=speed**2+2*(next-x)*(force(speed,boost,push,braking)-9.81*grade/(1+grade*grade))
+ const energy=speed**2+2*(next-x)*(force(speed,boost,braking)-9.81*grade/(1+grade*grade))
  if(energy<=0)return 0
  speed=Math.sqrt(energy*(1+grade*grade)/(1+g*g));grade=g
  }
@@ -416,9 +422,8 @@ let steer=+(keys.KeyA||keys.ArrowLeft||false)-(keys.KeyD||keys.ArrowRight||false
 steer=steer||(Math.abs(mouse)>.12?mouse:0)
 if(!air){
  const braking=brake||keys.KeyS||keys.ArrowDown
- const push=sprint()||drive||keys.KeyW||keys.ArrowUp
  const resistance=.12+.002*v*v+(braking?13:0)
- const effort=force(Math.abs(v),sprint(),push,braking)+resistance
+ const effort=force(Math.abs(v),accelerating(),braking)+resistance
  const speed=v+(effort-9.81*floor/(1+floor*floor))*dt
  v=Math.sign(speed)*Math.max(0,Math.abs(speed)-resistance*dt)
  // Aim by nudging across the run. Center the bars quickly on release.
@@ -479,7 +484,7 @@ if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
 if(state==='ride'){
 mix(v,air,skate)
-hud.innerHTML='<b>'+Math.round(Math.abs(v)*Math.hypot(1,air?0:floor)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!sprint()?'CREST · 26.4 M':air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
+hud.innerHTML='<b>'+Math.round(Math.abs(v)*Math.hypot(1,air?0:floor)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!accelerating()?'CREST · 26.4 M':air?'IN AIR':accelerating()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
 if(p.x< -1||air)hud.innerHTML+='<div style="margin-top:7px">EST. LANDING　'+estimate()+' M</div>'
 }
 let target=p.clone().addScaledVector(dir,-4.8);target.y=2.85+p.y+Math.min(3.3,Math.max(0,(-8-p.x)*.32))+(air?3.5:0)

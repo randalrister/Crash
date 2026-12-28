@@ -6,12 +6,13 @@ export function bank(x){
 export const crest=-68
 export const ranges=[36,64,94]
 const layout=[
- ['cart','table','car','bin','cart'],
- ['car','cart','bin','table','car'],
- ['bin','car','table','cart','bin']
+ ['crate','table','car','bin','crate'],
+ ['car','cart','bin','table','crate'],
+ ['crate','car','table','cart','bin']
 ]
 // Compound collision boxes in local coordinates, ordered x,y,z,depth,height,width.
 const models={
+ crate:[38,.85,[[0,.85,0,1.62,1.7,2.8]]],
  car:[1450,.60,[[0,.61,0,1.83,.65,4.44],[0,1.19,-.12,1.52,.59,2.44]]],
  bin:[105,.73,[[0,.82,0,1.45,1.33,2.42]]],
  table:[56,.48,[[0,.82,0,.98,.12,2.75]]],
@@ -27,7 +28,7 @@ for(const k of [-1,1]){
 }
 export const obstacles=layout.flatMap((row,i)=>row.map((type,j)=>{
  const [mass,y,boxes]=models[type]
- return {type,x:ranges[i],z:(j-2)*(type==='cart'&&i===2&&j===3?3.6:4.45),y,mass,boxes}
+ return {type,x:ranges[i],z:i===1&&j===1?-5.3:(j-2)*(type==='cart'&&i===2&&j===3?3.6:4.45),y,mass,boxes}
 }))
 export function contact(p,skate){
  const reach=skate?.46:.72

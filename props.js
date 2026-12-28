@@ -21,10 +21,23 @@ function model(o,index){
  pieces=saved
  }
  const sides=[-1,1]
- if(o.type==='car'){
+ if(o.type==='crate'){
+ for(const j of sides)for(const k of [0,1]){
+ const z=j*.705,y=k*.86+.425
+ box(0x9b5627,0,y,z,1.58,.82,1.37)
+ for(const a of sides){
+ for(let row=-2;row<=2;row++)box(row%2?0xc48343:0xd69b58,.795*a,y+row*.156,z,.034,.148,1.32)
+ for(const edge of sides)box(0x754123,.82*a,y,z+edge*.59,.075,.84,.095)
+ add(new T.BoxGeometry(.07,.092,1.34).rotateX(j*.52),0xf2b86a,.849*a,y,z)
+ box(0xd8a062,.71*a,y+.42,z,.104,.04,1.36)
+ }
+ }
+ }else if(o.type==='car'){
  const paint=[0x337094,0xe2d9c1,0xc63c29,0x34675f][index%4]
  box(paint,0,.63,0,1.86,.66,4.46,.16)
- box(glass,0,1.16,-.12,1.64,.66,2.65,.21)
+ o.windows=new T.Mesh(new RoundedBoxGeometry(1.64,.66,2.65,1,.21),new T.MeshStandardMaterial({color:glass,roughness:.24}))
+ o.windows.position.set(0,1.16-o.y,-.12)
+ box(dark,0,1.025,-.28,1.06,.32,1.44,.11)
  box(paint,0,1.49,-.12,1.57,.09,2.29,.042)
  for(const k of sides){
  box(dark,0,.45,k*2.2,1.77,.16,.13,.06)
@@ -88,7 +101,7 @@ function model(o,index){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
  const root=new T.Group(),body=new T.Mesh(mergeGeometries(pieces),mat)
  root.add(body)
- if(o.type==='car'){o.flex=body;root.add(new T.Mesh(mergeGeometries(movable),mat))}
+ if(o.type==='car'){o.flex=body;body.add(o.windows);root.add(new T.Mesh(mergeGeometries(movable),mat))}
  if(o.type==='bin'){
  const lid=new T.Mesh(mergeGeometries(movable),mat)
  o.flex=new T.Group();o.flex.position.set(.75,1.48-o.y,0)

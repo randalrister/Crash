@@ -1,3 +1,4 @@
+import {shatter,breakSpeed} from './debris.js'
 import {sync} from './props.js'
 import {crest,bank,obstacles} from './course.js'
 import * as C from 'cannon-es'
@@ -40,13 +41,13 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  const a=bank(i),b=bank(i+1),angle=Math.atan(b.height-a.height)
  solid(i+.5+.1*Math.sin(angle),(a.height+b.height)/2-.1*Math.cos(angle),0,Math.hypot(1,b.height-a.height),.2,a.half+b.half,angle)
  }
- const props=[]
+ const props=[],debris=[]
  world.allowSleep=true
  const ground=new C.Material()
  world.bodies[0].material=ground
  for(const o of obstacles){
  const mat=new C.Material()
- const friction={car:.92,table:.37,bin:.085,cart:.048}[o.type]
+ const friction={crate:.42,car:.92,table:.37,bin:.085,cart:.048}[o.type]
  world.addContactMaterial(new C.ContactMaterial(ground,mat,{friction,restitution:.056}))
  const b=new C.Body({mass:o.mass,position:new C.Vec3(o.x,o.y,o.z),material:mat,
  collisionFilterGroup:8,collisionFilterMask:15,linearDamping:o.type==='cart'?.16:.32,angularDamping:.42})
@@ -57,7 +58,10 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  props.push(prop)
  b.addEventListener('collide',({body:other,contact:c})=>{
  const speed=c.getImpactVelocityAlongNormal()
- if(speed>1.4)impact(o.type,speed)
+ if(speed>1.4&&other.mass!==.12)impact(o.type==='crate'?'table':o.type,speed)
+ if(!prop.broken&&other.mass>=.9&&speed>breakSpeed[o.type]&&speed>(prop.hit?.speed||0)){
+ prop.hit={speed,dx:other.velocity.x,dz:other.velocity.z}
+ }
  if(other.mass&&o.flex&&speed>2){
  prop.rate=o.type==='car'?Math.max(-1.1,prop.rate-speed*.041):Math.min(7,prop.rate+speed*.32)
  }
@@ -90,8 +94,8 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  b.addShape(shape,vec(point.clone().sub(center)))
  }
  if(!vehicle)b.addEventListener('collide',({body:other,contact:c})=>{
- if(other.mass!==0&&!other.target)return
- const zone=(c.bi===b?c.si:c.sj).zone,speed=c.getImpactVelocityAlongNormal()
+ if(other.mass!==0&&(!other.target||other.mass<.9))return
+ const zone=c.si.zone||c.sj.zone,speed=c.getImpactVelocityAlongNormal()
  if(!other.target&&speed>2)impact("thud",speed)
  if(speed>(hits.get(zone)?.speed||0)){let hit=diagnosis(zone,speed);if(hit)hits.set(zone,hit)}
  })
@@ -120,10 +124,18 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  actor([ride],skate?3:11,new V(0,skate?.13:.45,0),skate?[-.4,0,.4].map(x=>[new V(x,.12,0),.115]):[[new V(-.63,.36,0),.35],[new V(.63,.36,0),.35],[new V(.42,1,0),.17]],true)
  body.visible=ride.visible=false
  let elapsed=0,rest=0
- return {hits,props,center:trunk.position,dispose(){for(const {o} of props)sync(o);scene.remove(stage);body.visible=ride.visible=true},
+ return {hits,props,debris,center:trunk.position,dispose(){for(const {o} of props){
+ o.mesh.visible=o.shadow.visible=true
+ if(o.flex)o.flex.visible=true
+ if(o.windows)o.windows.visible=true
+ sync(o)
+ }scene.remove(stage);body.visible=ride.visible=true},
  advance(dt){
  elapsed+=dt
  world.step(1/180,dt,20)
+ // Defer body removal until the solver has finished processing contacts.
+ for(const prop of props)if(prop.hit&&!prop.broken&&debris.length<=24)shatter(prop,world,stage,debris)
+ for(const {part,visual} of debris){visual.position.copy(part.position);visual.quaternion.copy(part.quaternion)}
  for(const prop of props){
  const {o,b}=prop
  sync(o,b)
