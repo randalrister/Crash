@@ -14,3 +14,5 @@ During crashes, physics.js runs Cannon at 180 Hz. Each region keeps its stronges
 
 Run node motion-test.cjs for acceleration and airborne steering checks and node startup-test.cjs to verify the menu stays idle. Select a report entry for a close-up or switch between front and rear portraits. Damage is illustrative and localized by impact. Run node damage-test.cjs to check the overlays. Riding uses a simplified slope and traction model with fixed ballistic launch direction. Photographic illustrations and environment textures are generated assets.
 Hold Shift or double-click and hold the left mouse button for a standing sprint on the BMX or a harder kick on the board. Release to return to normal riding.
+
+Drop in and coast down the widening bank. Steer left or right toward a barrier or rail, or stay centered to launch. course.js defines the slope and shared obstacle geometry. Arm, thigh and shin fractures have localized illustrative X-rays that can be toggled in the injury report.

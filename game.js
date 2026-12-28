@@ -1,3 +1,4 @@
+import {bank,obstacles,contact} from './course.js'
 import {showDamage} from './report.js'
 import {fall} from './physics.js'
 import * as T from 'three'
@@ -96,7 +97,42 @@ function ramp(x,z,h,w,d=1){
  for(let k of [-1,1])box(top,steel,0,.025,k*(w/2-.03),len,.02,.055)
  rod(top,steel,.043,[len/2,.02,-w/2],[len/2,.02,w/2])
 }
-ramp(-8,0,1.65,7);ramp(19,0,2.6,9,-1)
+const slopeGeo=new T.BufferGeometry(),vertices=[],uv=[],indices=[]
+for(let i=0;i<=30;i++){
+ const x=i-38,{height,half}=bank(x)
+ for(let k of [-1,1]){
+ vertices.push(x,height,k*half);uv.push(i/5,k*half/5)
+ if(i){
+ const prev=bank(x-1)
+ rod(scene,0xd59842,.064,[x-1,prev.height,k*prev.half],[x,height,k*half])
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute([x-1,prev.height,k*prev.half,x,height,k*half,x,0,k*half,x-1,0,k*prev.half],3))
+ g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals()
+ const wall=mesh(scene,g,steel,0,0,0);wall.material.side=T.DoubleSide
+ }
+ }
+ const j=i*2
+ if(i)indices.push(j-2,j-1,j,j-1,j+1,j)
+}
+slopeGeo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+slopeGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+slopeGeo.setIndex(indices);slopeGeo.computeVertexNormals()
+const surface=grain.clone();surface.repeat.set(1,1)
+mesh(scene,slopeGeo,0xd5d1cc,0,0,0).material.map=surface
+for(const {x,y,z,w,h,d,bottom} of obstacles){
+ const concrete=d>.3
+ const o=box(scene,concrete?0xd7d2c8:0xc05220,x,y,z,d,h,w)
+ if(concrete){
+ const tex=grain.clone();tex.repeat.set(.6,.35);o.material.map=tex
+ box(scene,0xb84e1f,x-d/2-.012,y+h*.2,z,.023,.24,w)
+ for(let i=-w/2+.21;i<w/2-.1;i+=.41)box(scene,white,x-d/2-.032,y+h*.2,z+i,.025,.26,.16).rotation.x=.48
+ box(scene,steel,x,y+h*.5,z,d+.02,.04,w+.02)
+ }else if(bottom){
+ for(let i=-1;i<=1;i+=.4)box(scene,white,x,y,z+i,.15,.15,.17)
+ }
+}
+ramp(-4.5,0,2.35,9)
+
 for(let k of [-1,1]){ramp(-19,k*17,2.8,10);ramp(8,k*18,1.1,7);ramp(29,k*25,2.2,9,-1);ramp(-30,k*29,1.6,6,-1)
 for(let [x,z] of [[3,k*7],[-10,k*26],[26,k*11]]){
 rails.push({x,z});cast(x-1,z+1.08,9,.11);rod(scene,steel,.066,[x-4.5,.82,z],[x+4.5,.82,z])
@@ -106,7 +142,7 @@ for(let a of [-4,0,4])box(scene,black,x+a,.4,z,.12,.8,.12)
 scene.updateMatrixWorld(true)
 const batches=new Map()
 scene.traverse(o=>{
- if(!o.isMesh||o.material===shadeMat||o===horizon||o.material.map)return
+ if(!o.isMesh||!o.geometry.attributes.uv||o.material===shadeMat||o===horizon||o.material.map)return
  const key=o.material.color.getHex()
  if(!batches.has(key))batches.set(key,[])
  batches.get(key).push(o)
@@ -149,7 +185,10 @@ silhouette.material=shadeMat.clone();silhouette.material.map=shadowTexture
 function movingShadow(){
  silhouette.visible=!doll
  if(doll)return
- silhouette.position.set(p.x,.012,p.z)
+ const hill=bank(p.x)
+ const inside=p.x>=-38&&p.x<-8&&Math.abs(p.z)<hill.half
+ silhouette.position.set(p.x,.018+(inside?hill.height:0),p.z)
+ silhouette.rotation.set(-pi/2,0,inside?Math.atan(hill.grade):0,'ZXY')
  root.updateMatrixWorld(true)
  brush.clearRect(0,0,128,128)
  function stroke(a,b,width){
@@ -285,8 +324,9 @@ phase=power=0;doll?.dispose();doll=null;mouseSprint=drive=brake=false;mouse=0
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
-p.set(-30,0,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
-cam.position.set(-35,2.55,0)
+p.set(-36,bank(-36).height,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
+floor=bank(p.x).grade;tilt.rotation.z=Math.atan(floor);dir.set(1,0,0)
+cam.position.set(-41,p.y+4.45,.65)
 }
 start.disabled=false
 reset('ride')
@@ -325,7 +365,7 @@ let points=0,entries=[...doll.hits.values()].sort((a,b)=>b.points-a.points),n=en
 list.innerHTML=n?'':'No significant impact'
 for(let {zone,name,speed,points:val} of entries){
  points+=val
- list.insertAdjacentHTML('beforeend','<div><b>+'+val+'</b>'+name+'<br><small>'+zone+' · '+speed.toFixed(1)+' m/s　↗</small></div>')
+ list.insertAdjacentHTML('beforeend','<div><b>+'+val+'</b>'+name+'<br><small>'+zone+(/broken|fracture/i.test(name)&&/ (Arm|Shin|Thigh)$/.test(zone)?' · X-ray':'')+' · '+speed.toFixed(1)+' m/s　↗</small></div>')
 }
 showDamage(entries)
 label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' INJURY':' INJURIES')
@@ -346,11 +386,19 @@ if(!air){
  // Steering is limited by available tire grip and disappears at rest.
  const yaw=steer*Math.sign(v)*Math.min(Math.abs(v)*(skate?.47:.36),5.2/Math.max(.1,Math.abs(v)))
  angle+=yaw*dt
+ if(p.x<-8&&Math.abs(angle)<1.1){
+ angle=T.MathUtils.clamp(angle,-.54,.54)
+ if(!steer)angle*=Math.exp(-4.6*dt)
+ }
  tilt.rotation.x+=(-Math.atan(v*yaw/9.81)-tilt.rotation.x)*dt*6
 }
 for(let wheel of wheels)wheel.rotation.z-=v*dt/.36
 root.rotation.y=angle;dir.set(Math.cos(angle),0,-Math.sin(angle));p.addScaledVector(dir,v*dt)
 let y=0,slope=0
+if(p.x<=-8&&p.x>=-38){
+ const hill=bank(p.x)
+ if(Math.abs(p.z)<=hill.half){y=hill.height;slope=hill.grade*dir.x}
+}
 for(let r of ramps){
 let x=(p.x-r.x)*r.d
 if(Math.abs(x)<=3.5&&Math.abs(p.z-r.z)<r.w/2){y=(x+3.5)*r.h/7;slope=r.h/7*r.d*dir.x}
@@ -371,7 +419,7 @@ if(p.y<=y&&vy<=v*slope){
 floor=slope
 tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*8
 
-if(Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
+if(contact(p,skate)||Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
 hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
 }else if(state==='crash'){
 time+=dt
@@ -386,9 +434,9 @@ function frame(now){
 moveLegs(dt)
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
-let target=p.clone().addScaledVector(dir,-4.8);target.y=2.35+p.y*.78
+let target=p.clone().addScaledVector(dir,-4.8);target.y=2.35+p.y+Math.min(2.1,Math.max(0,(-8-p.x)*.25))
 if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-2.4).add(new V(-dir.z*3,1.52,dir.x*3));target.x=T.MathUtils.clamp(target.x,-38,38);target.z=T.MathUtils.clamp(target.z,-38,38)}
-if(!doll)target.add(new V(-dir.z*.65,0,dir.x*.65));cam.position.lerp(target,.28);focus.copy(p).addScaledVector(dir,1.2);focus.y+=1;if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
+if(!doll)target.add(new V(-dir.z*.65,0,dir.x*.65));cam.position.lerp(target,.28);focus.copy(p).addScaledVector(dir,p.x<-8?3:1.2);focus.y+=p.x<-8?.63:1;if(doll)focus.copy(doll.center);cam.lookAt(focus);if(state==='end')cam.rotateY(.12)
 horizon.position.set(cam.position.x,11,cam.position.z)
 shadow.visible=!doll&&p.y<.1;shadow.position.set(p.x,.013,p.z);shadow.rotation.y=angle
 movingShadow();renderer.render(scene,cam)

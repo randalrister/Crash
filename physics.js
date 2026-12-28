@@ -1,3 +1,4 @@
+import {bank,obstacles} from './course.js'
 import * as C from 'cannon-es'
 import {Vector3 as V,Group} from 'three'
 const vec=p=>new C.Vec3(p.x,p.y,p.z)
@@ -33,6 +34,11 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  o.quaternion.setFromEuler(0,0,angle);world.addBody(o)
  }
  solid(0,-1,0,120,2,120)
+ for(let i=-38;i< -8;i++){
+ const a=bank(i),b=bank(i+1),angle=Math.atan(b.height-a.height)
+ solid(i+.5+.1*Math.sin(angle),(a.height+b.height)/2-.1*Math.cos(angle),0,Math.hypot(1,b.height-a.height),.2,a.half+b.half,angle)
+ }
+ for(const o of obstacles)solid(o.x,o.y,o.z,o.d,o.h,o.w)
  for(let k of [-40,40]){solid(k,3,0,1,6,81);solid(0,3,k,81,6,1)}
  for(let {x,z} of rails){solid(x,.82,z,9,.13,.13);for(let k of [-4,0,4])solid(x+k,.4,z,.12,.8,.12)}
  for(let {x,z,h,w,d} of ramps){

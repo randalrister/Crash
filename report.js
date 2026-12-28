@@ -12,9 +12,15 @@ export function showDamage(entries){
   const x=zone==='Hip'?50:zone.startsWith('Left')?100-u:u
   return {x,y:zone==='Hip'?40:y,w,h,rear:zone==='Back',speed,name,zone}
  })
- let rear=false,active=-1
+ let rear=false,active=-1,film=true
+ const scans={Arm:[32,28,8,9],Thigh:[39,56,8,9],Shin:[36,76,8,8]}
+ const fractures=injuries.map(({zone,name})=>/broken|fracture/i.test(name)&&scans[zone.split(' ').pop()])
+ const scan=document.getElementById('scan')
+ scan.onclick=()=>{film=!film;display()}
  function display(){
   portrait.replaceChildren()
+  scan.hidden=rear||!fractures.some(Boolean)
+  scan.textContent=film?'Show skin':'Show X-ray'
   const base=rear?'rear':'front'
   portrait.style.backgroundImage='url('+document.getElementById(base).src+')'
   injuries.forEach(({x,y,w,h,speed,rear:backSide,name,zone},i)=>{
@@ -24,6 +30,14 @@ export function showDamage(entries){
    layer.style.maskImage='radial-gradient(ellipse '+w+'% '+h+'% at '+x+'% '+y+'%,black 52%,transparent 100%)'
    layer.style.opacity=Math.min(1,.58+speed*.08)
    portrait.append(layer)
+   if(film&&fractures[i]){
+    const [u,v,r,s]=fractures[i]
+    const mid=zone.startsWith('Left')?100-u:u
+    const patch=document.createElement('div')
+    patch.className='radiograph'
+    patch.style.maskImage='radial-gradient(ellipse '+r+'% '+s+'% at '+mid+'% '+v+'%,black 56%,transparent 100%)'
+    portrait.append(patch)
+   }
    const area=document.createElement('button')
    area.className='spot';area.title=zone+' · '+name
    area.setAttribute('aria-label',area.title)
@@ -37,7 +51,7 @@ export function showDamage(entries){
   toggle.textContent=hit?'Full body':rear?'View front':'View back'+(entries.some(e=>e.zone==='Back')?' • injured':'')
   Array.from(list.children).forEach((el,i)=>el.classList.toggle('selected',i===active))
  }
- function select(i){rear=injuries[i].rear;active=active===i?-1:i;display()}
+ function select(i){if(fractures[i])film=true;rear=injuries[i].rear;active=active===i?-1:i;display()}
  toggle.onclick=()=>{if(active<0)rear=!rear;active=-1;display()}
  portrait.onclick=()=>{active=-1;display()}
  injuries.forEach((hit,i)=>{
