@@ -11,9 +11,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  const speed=v; jump();keys.ArrowLeft=true;keys.ArrowDown=true
  for(let i=0;i<15;i++)step(.01)
  const result={speed,v,angle,air,z:p.z}
- reset('ride'); keys.ShiftLeft=true
+ for(const code of ['ShiftLeft','ShiftRight']){
+ window.dispatchEvent(new KeyboardEvent('keydown',{code,key:'Shift'}))
+ reset('ride')
+ result.start=[p.x,p.y]
+
  for(let i=0;i<100;i++){step(.01);moveLegs(.01)}
- result.sprint=v;result.pose=parts.torso.position.y
+ result[code]=v;result.pose=parts.torso.position.y
+ window.dispatchEvent(new KeyboardEvent('keyup',{code,key:'Shift'}))
+ if(sprint())throw Error('Shift stuck')
+ }
  result.routes=[]
  for(const turn of [0,-1,1]){
  reset('ride')
@@ -25,7 +32,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  step(.01)
  if(air)launch=Math.max(launch,p.y)
  }
- result.routes.push([state,p.x,p.z,launch])
+ result.routes.push([state,p.x,p.z,launch,!!contact(p,skate)])
  }
  reset('menu');return result
  }
@@ -35,8 +42,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  for(const id of ['bmx','board']){
  const r=await page.evaluate(i=>{document.getElementById(i).click();start.click();return window.check()},id)
  console.log(id,r)
- const [center,left,right]=r.routes;assert(center[3]>2.35&&center[1]>0);assert(left[1]<-20&&left[2]<-1.6&&right[1]<-17&&right[2]>1.6)
- assert(r.sprint>r.speed && (id==="board"?r.pose<.9:r.pose>1.18))
+ const [center,left,right]=r.routes;assert(center[3]>2.35&&center[1]>0);assert(left[2]<-1.6&&right[2]>1.6);assert(r.routes.every(route=>route[1]>0&&route[3]>2.35&&route[4]))
+ assert.deepEqual(r.start,[-38,8.1]);assert(r.ShiftLeft===r.ShiftRight&&r.ShiftLeft>r.speed && (id==="board"?r.pose<.9:r.pose>1.18))
  assert(r.speed>3&&r.speed<5.5&&r.speed===r.v&&r.air&&r.angle===0&&r.z===0)
  }
  }finally{await browser.close()}

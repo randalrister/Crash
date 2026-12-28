@@ -1,8 +1,14 @@
-import {bank,obstacles,contact} from './course.js'
+import {crest,bank,obstacles,contact} from './course.js'
 import {showDamage} from './report.js'
 import {fall} from './physics.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+const shifts=new Set()
+function shiftCode(e){return e.code==='ShiftLeft'||e.code==='ShiftRight'?e.code:e.key==='Shift'?(e.location===2?'ShiftRight':'ShiftLeft'):null}
+addEventListener('keydown',e=>{const key=shiftCode(e);if(key)shifts.add(key)})
+addEventListener('keyup',e=>shifts.delete(shiftCode(e)))
+addEventListener('blur',()=>shifts.clear())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)shifts.clear()})
 let skate=false
 try{best.textContent=localStorage.wipeBest||0}catch{}
 bmx.onclick=board.onclick=e=>{
@@ -97,9 +103,15 @@ function ramp(x,z,h,w,d=1){
  for(let k of [-1,1])box(top,steel,0,.025,k*(w/2-.03),len,.02,.055)
  rod(top,steel,.043,[len/2,.02,-w/2],[len/2,.02,w/2])
 }
+// Support the rear wheel at the crest and mark the start line.
+box(scene,steel,crest-.74,bank(crest).height-.09,0,1.48,.18,4)
+for(let i=0;i<20;i++)for(let j=0;j<2;j++){
+ const x=crest+1.35+.2*j
+ box(scene,(i+j)%2?white:black,x,bank(x).height+.014,(i-9.5)*.2,.208,.01,.2).rotation.z=Math.atan(bank(x).grade)
+}
 const slopeGeo=new T.BufferGeometry(),vertices=[],uv=[],indices=[]
 for(let i=0;i<=30;i++){
- const x=i-38,{height,half}=bank(x)
+ const x=i+crest,{height,half}=bank(x)
  for(let k of [-1,1]){
  vertices.push(x,height,k*half);uv.push(i/5,k*half/5)
  if(i){
@@ -131,10 +143,10 @@ for(const {x,y,z,w,h,d,bottom} of obstacles){
  for(let i=-1;i<=1;i+=.4)box(scene,white,x,y,z+i,.15,.15,.17)
  }
 }
-ramp(-4.5,0,2.35,9)
+ramp(-4.5,0,2.35,22)
 
-for(let k of [-1,1]){ramp(-19,k*17,2.8,10);ramp(8,k*18,1.1,7);ramp(29,k*25,2.2,9,-1);ramp(-30,k*29,1.6,6,-1)
-for(let [x,z] of [[3,k*7],[-10,k*26],[26,k*11]]){
+for(let k of [-1,1]){ramp(8,k*18,1.1,7);ramp(29,k*25,2.2,9,-1)
+for(let [x,z] of [[19,k*10],[26,k*11]]){
 rails.push({x,z});cast(x-1,z+1.08,9,.11);rod(scene,steel,.066,[x-4.5,.82,z],[x+4.5,.82,z])
 for(let a of [-4,0,4])box(scene,black,x+a,.4,z,.12,.8,.12)
 }}
@@ -247,7 +259,7 @@ function dress(bone,leg,lower){
  bone.material.emissiveMap=skins[1].map;bone.material.emissive.set(0x777777)
 }
 let power=0,mouseSprint=false
-function sprint(){return !air&&!brake&&!keys.KeyS&&!keys.ArrowDown&&(keys.ShiftLeft||keys.ShiftRight||mouseSprint)}
+function sprint(){return !air&&!brake&&!keys.KeyS&&!keys.ArrowDown&&(shifts.size>0||mouseSprint)}
 function moveLegs(dt){
  if(doll)return
  const hard=sprint(),pushing=!air&&(hard||drive||keys.ArrowUp||keys.KeyW)&&v>.1
@@ -324,9 +336,9 @@ phase=power=0;doll?.dispose();doll=null;mouseSprint=drive=brake=false;mouse=0
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
-p.set(-36,bank(-36).height,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
+p.set(crest,bank(crest).height,0);bike.rotation.x=deck.rotation.x=0;angle=v=vy=floor=time=0;air=false;tilt.rotation.set(0,0,0);root.rotation.y=0;body.rotation.set(0,0,0);body.position.set(0,0,0);bike.position.y=deck.position.y=0
 floor=bank(p.x).grade;tilt.rotation.z=Math.atan(floor);dir.set(1,0,0)
-cam.position.set(-41,p.y+4.45,.65)
+cam.position.set(crest-5,p.y+4.45,.65)
 }
 start.disabled=false
 reset('ride')
@@ -420,7 +432,7 @@ floor=slope
 tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*8
 
 if(contact(p,skate)||Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
-hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
+hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!sprint()?'CREST · 8.1 M':air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
 }else if(state==='crash'){
 time+=dt
 if(doll.advance(dt*(time<1?.68:1)))score()

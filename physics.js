@@ -34,6 +34,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  o.quaternion.setFromEuler(0,0,angle);world.addBody(o)
  }
  solid(0,-1,0,120,2,120)
+ solid(-38.74,bank(-38).height-.09,0,1.48,.18,4)
  for(let i=-38;i< -8;i++){
  const a=bank(i),b=bank(i+1),angle=Math.atan(b.height-a.height)
  solid(i+.5+.1*Math.sin(angle),(a.height+b.height)/2-.1*Math.cos(angle),0,Math.hypot(1,b.height-a.height),.2,a.half+b.half,angle)
