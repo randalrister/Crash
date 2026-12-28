@@ -47,7 +47,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  const origin=at(center),visual=new Group()
  stage.add(visual);visual.position.copy(origin);visual.quaternion.copy(q)
  for(let obj of objects){
- const copy=obj.clone()
+ const copy=obj.clone();if(obj===parts.torso)copy.children[obj.children.indexOf(parts.head)].visible=false
  obj.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale)
  stage.add(copy);visual.attach(copy)
  }
@@ -77,7 +77,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin}){
  const {torso,head,limbs}=parts
  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(torso.quaternion).add(torso.position)
  const trunk=actor([torso],28,local(0,.28,0),[[local(0,.05,0),.207,'Hip'],[local(-.074,.39,0),.184,'Back'],[local(.074,.39,0),.184,'Chest']])
- const skull=actor([head],5,local(.04,.84,0),[[local(.04,.84,0),.225,'Head']])
+ const skull=actor([head],5,local(.04,.80,0),[[local(.04,.80,0),.156,'Head']])
  joint(trunk,skull,local(0,.63,0),new V(0,1,0),.55)
  for(let {upper,lower,a,b,c,arm,side} of limbs){
  const interp=(u,v,k)=>u.clone().lerp(v,k),r=arm?.085:.107

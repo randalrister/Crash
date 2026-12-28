@@ -1,3 +1,4 @@
+import {showDamage} from './report.js'
 import {fall} from './physics.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -37,7 +38,7 @@ onresize=()=>{resize();queue()}
 renderer.domElement.addEventListener('webglcontextlost',()=>{lost=true;cancelAnimationFrame(pending);unavailable()})
 document.addEventListener('visibilitychange',()=>{
  cancelAnimationFrame(pending);pending=0;last=performance.now()
- keys={};drive=brake=false;mouse=0;queue()
+ keys={};mouseSprint=drive=brake=false;mouse=0;queue()
 })
 scene.fog=new T.FogExp2(0xf4e5ce,.007)
 scene.add(new T.HemisphereLight(0xe8f1ff,0xb2a699,1.55))
@@ -167,21 +168,74 @@ function movingShadow(){
  if(!skate)for(let x of [-.63,.63])stroke(new V(x,0,0),new V(x,.67,0),4)
  shadowTexture.needsUpdate=true
 }
+const skins=['front','rear'].map(id=>{
+ const map=new T.Texture(document.getElementById(id));map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+ return new T.MeshStandardMaterial({map,roughness:.87,emissiveMap:map,emissive:0x777777,side:T.DoubleSide})
+})
+// Cross sections with front and rear portrait UVs. Height, depth, width, photo row, crop width, forward offset.
+function form(parent,sections){
+ const g=new T.BufferGeometry(),verts=[],uv=[],index=[]
+ for(let side=0;side<2;side++){
+ const first=index.length
+ sections.forEach(([y,d,w,row,crop,x=0],j)=>{
+ for(let i=0;i<=16;i++){
+ const a=(i/16-.5+side)*pi,offset=verts.length/3
+ verts.push(x+Math.cos(a)*d,y,Math.sin(a)*w)
+ uv.push(.494-Math.sin(a)*crop*(side?-1:1),1-row)
+ if(i&&j)index.push(offset-18,offset-1,offset,offset-18,offset,offset-17)
+ }
+ })
+ g.addGroup(first,index.length-first,side)
+ }
+ g.setIndex(index);g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals()
+ parent.add(new T.Mesh(g,skins))
+}
+function dress(bone,leg,lower){
+ const h=bone.geometry.parameters.height
+ const r=leg?(lower?.088:.108):(lower?.065:.081)
+ const sections=lower?[.74,.79,.76,.85,.82,1,.98,1.01]:[.86,.89,.87,.96,.95,1.05,1.07,1]
+ const points=sections.map((k,i)=>new T.Vector2(r*k,h*(i/7-.5)))
+ bone.geometry.dispose()
+ bone.geometry=new T.LatheGeometry(points,14)
+ bone.geometry.parameters.height=h
+ const uv=bone.geometry.attributes.uv
+ for(let i=0;i<uv.count;i++){
+ const t=uv.getY(i)
+ const mid=leg?.38:lower?.27:.318
+ uv.setXY(i,mid+.034*Math.sin(uv.getX(i)*2*pi),1-((leg?lower?.91:.68:lower?.47:.34)-t*(leg?.16:.11)))
+ }
+ bone.material.map=skins[1].map;bone.material.color.set(0xffffff)
+ bone.material.emissiveMap=skins[1].map;bone.material.emissive.set(0x777777)
+}
+let power=0,mouseSprint=false
+function sprint(){return !air&&!brake&&!keys.KeyS&&!keys.ArrowDown&&(keys.ShiftLeft||keys.ShiftRight||mouseSprint)}
 function moveLegs(dt){
- if(air||doll)return
- const pushing=(drive||keys.ArrowUp||keys.KeyW)&&v>.15
- if(pushing)phase+=dt*(skate?4.8:Math.min(8,1.6*v))
+ if(doll)return
+ const hard=sprint(),pushing=!air&&(hard||drive||keys.ArrowUp||keys.KeyW)&&v>.1
+ power+=((hard?1:0)-power)*Math.min(1,dt*7)
+ if(pushing)phase+=dt*(skate?4.8+power*2:Math.min(8+power*3,2*v+power*3))
+ const torso=parts.torso
+ torso.position.set(skate?.08*power:-.26+.2*power,skate?.96-.11*power:1.11+power*(.11+.022*Math.cos(2*phase)),skate?0:.048*power*Math.cos(phase))
+ torso.rotation.z=skate?-.16-.32*power:-.46+.17*power
+ parts.head.rotation.z=-torso.rotation.z*.7
  for(let {arm,upper,lower,a,b,c,side} of parts.limbs){
- if(arm)continue
  const k=side==='Right '?1:-1
+ if(arm){
+ a.set(0,.496,k*.213).applyQuaternion(torso.quaternion).add(torso.position)
+ if(skate)c.set(k*.62+.16*power,1.14-.09*power,k*.48+.18*power*Math.cos(phase))
+ b.copy(a).lerp(c,.5);b.y-=.1;b.z+=k*.08
+ upper[1].position.copy(a)
+ }else{
+ a.copy(torso.position);a.z+=k*.104
  if(!skate){
  c.x=-.09+k*.158*Math.cos(phase);c.y=.46-k*.158*Math.sin(phase)
  }else if(k<0){
  const kick=pushing?Math.max(0,Math.sin(phase)):0
- c.z=-.065-.24*kick;c.x=-.295+.46*Math.sin(phase*2)*kick;c.y=.24-.14*kick
- }else continue
- const delta=c.clone().sub(a),bend=Math.sqrt(Math.max(0,.46**2-delta.lengthSq()/4))
+ c.z=-.065-.24*kick;c.x=-.295+(.45+.32*power)*Math.sin(phase*2)*kick;c.y=.24-.148*Math.min(1,2*kick)
+ }
+ const delta=c.clone().sub(a),bend=Math.sqrt(Math.max(0,.477**2-delta.lengthSq()/4))
  b.copy(a).lerp(c,.5).addScaledVector(new V(-delta.y,delta.x,0).normalize(),bend)
+ }
  lower[1].position.copy(c);lower[2].position.copy(b)
  for(let [bone,start,end] of [[upper[0],a,b],[lower[0],b,c]]){
  bone.position.copy(start).lerp(end,.5)
@@ -192,23 +246,18 @@ function moveLegs(dt){
 }
 let currentRide=skate,parts,doll,mouse=0,drive=false,brake=false
 function rider(){
-bike.visible=!skate;deck.visible=skate;body.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});body.clear()
+bike.visible=!skate;deck.visible=skate;body.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!Array.isArray(o.material))o.material.dispose()}});body.clear()
 let torso=group(body,skate?0:-.26,skate?.96:1.11,0);torso.rotation.z=skate?-.16:-.46
-rod(torso,pink,.224,[0,0,0],[0,.55,0],.255)
-rod(torso,black,.231,[0,-.009,0],[0,.081,0]);ball(torso,black,0,0,0,.202,.13,.213)
-ball(torso,pink,-.14,.52,0,.19,.14,.26)
-rod(torso,0xac593c,.106,[0,.48,0],[.038,.73,0])
-let head=group(torso)
+form(torso,[[-.09,.03,.055,.54,.05],[-.04,.13,.18,.51,.115],[.05,.15,.195,.478,.132],[.09,.16,.21,.46,.135],[.14,.17,.208,.433,.135],[.26,.157,.195,.35,.123],[.43,.164,.22,.25,.135],[.51,.152,.222,.205,.15],[.57,.131,.17,.18,.116],[.638,.112,.12,.145,.09],[.655,.06,.09,.134,.067]])
+rod(torso,0x925e40,.078,[0,.545,0],[.03,.78,0])
+let head=group(torso,.025,.65,0)
 parts={torso,head,limbs:[]}
-ball(head,0xb76c49,.04,.79,0,.173,.221,.166)
-ball(head,black,.03,.875,0,.204,.185,.198)
-ball(head,0x242422,.03,.923,0,.21,.16,.206).material.roughness=.27
-ball(head,black,.166,.81,0,.067,.063,.164)
+form(head,[[0,.054,.045,.142,.033,.063],[.048,.128,.099,.126,.05,.018],[.113,.145,.12,.091,.066],[.164,.152,.132,.065,.074],[.19,.165,.145,.055,.075],[.24,.158,.14,.031,.069],[.277,.114,.108,.017,.047],[.296,.002,.002,.011,0]])
+ball(head,0xb47552,.146,.105,0,.023,.028,.018)
 for(let k of [-1,1]){
- ball(head,0xc17f59,.008,.765,k*.163,.032,.048,.019)
- rod(head,black,.011,[.02,.85,k*.183],[.1,.61,k*.087])
- for(let j of [-1,0,1])ball(head,black,.04+j*.07,1.032,k*.126,.026,.012,.014)
- ball(torso,0x20382d,-.092,.52,k*.13,.157,.121,.112)
+ ball(head,0xaf724f,-.004,.094,k*.122,.026,.037,.014)
+ rod(head,black,.006,[.006,.19,k*.132],[.067,.012,k*.082])
+ for(let j=-1;j<=1;j++)ball(head,black,-.14,.213,k*.047+j*.013,.014,.018,.009)
 }
 for(let k of [-1,1]){
 let knee=[skate?k*.25+.12:.145,skate?.58:.79+k*.08,k*.165],foot=[skate?k*.295:-.09+k*.16,skate?.24:.46+k*.08,k*(skate?.065:.16)]
@@ -218,12 +267,13 @@ rod(body,0x242321,.115,knee,foot,.078)
 let shoe=group(body,...foot);if(skate)shoe.rotation.y=1.3
 box(shoe,white,.04,-.062,0,.31,.045,.16);box(shoe,0xa37952,.04,0,0,.3,.105,.15);box(shoe,lime,.04,0,0,.13,.035,.16)
 let shoulder=[skate?.08:-.04,skate?1.4:1.54,k*.225],elbow=[skate?k*.33:.105,skate?1.23:1.25,k*.38],hand=skate?[k*.62,1.14,k*.48]:[.46,1.18,k*.31]
-rod(body,pink,.112,shoulder,elbow,.093);rod(body,pink,.094,elbow,hand,.068);ball(body,black,...hand,.084)
+rod(body,pink,.112,shoulder,elbow,.093);rod(body,pink,.094,elbow,hand,.068);ball(body,0xa76e50,...hand,.065,.071,.058)
 let [thigh,shin,boot,sleeve,cuff,glove]=body.children.slice(startIndex)
+dress(thigh,true,false);dress(shin,true,true);dress(sleeve,false,false);dress(cuff,false,true)
 let side=k>0?'Right ':'Left '
 let array=x=>new V(...x)
-parts.limbs.push({upper:[thigh],lower:[shin,boot,ball(body,black,...knee,.111)],a:new V(torso.position.x,torso.position.y,k*.104),b:array(knee),c:array(foot),arm:false,side},
-{upper:[sleeve,ball(body,pink,...shoulder,.11)],lower:[cuff,glove,ball(body,pink,...elbow,.092)],a:array(shoulder),b:array(elbow),c:array(hand),arm:true,side})
+parts.limbs.push({upper:[thigh],lower:[shin,boot,ball(body,black,...knee,.092)],a:new V(torso.position.x,torso.position.y,k*.104),b:array(knee),c:array(foot),arm:false,side},
+{upper:[sleeve,ball(body,pink,...shoulder,.088)],lower:[cuff,glove,ball(body,pink,...elbow,.072)],a:array(shoulder),b:array(elbow),c:array(hand),arm:true,side})
 }
 root.traverse(o=>{if(o.isMesh)o.castShadow=true})
 }
@@ -231,7 +281,7 @@ rider()
 let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=new V,focus=new V
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
-doll?.dispose();doll=null;drive=brake=false;mouse=0
+phase=power=0;doll?.dispose();doll=null;mouseSprint=drive=brake=false;mouse=0
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
@@ -252,15 +302,15 @@ function jump(){if(state==='ride'&&!air){air=true;vy=v*floor+(skate?2.25:1.9)}}
 oncontextmenu=e=>e.preventDefault()
 onmousedown=e=>{
  if(state!=='ride')return
- if(e.button===0){drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
+ if(e.button===0){mouseSprint=e.detail>=2;drive=true;mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
  if(e.button===2)brake=true
  if(e.button===1){e.preventDefault();crash()}
 }
 onmousemove=e=>{if(state==='ride'&&drive)mouse=T.MathUtils.clamp((innerWidth/2-e.clientX)*3/innerWidth,-1,1)}
-onmouseup=e=>{if(!e.button){drive=false;mouse=0}if(e.button===2)brake=false}
+onmouseup=e=>{if(!e.button){mouseSprint=drive=false;mouse=0}if(e.button===2)brake=false}
 onwheel=e=>{if(state==='ride'){e.preventDefault();if(e.deltaY<0)jump();else if(e.deltaY>0)crash()}}
 onkeydown=e=>{
-if(e.repeat)return
+if(e.repeat||state==='end'&&e.target.tagName==='BUTTON'&&['Space','Enter'].includes(e.code))return
 let k=e.code;keys[k]=true
 if(['Space','Enter','ArrowUp','ArrowDown'].includes(k))e.preventDefault()
 if(k=='Escape')reset('menu')
@@ -269,27 +319,15 @@ if(state!='ride')return
 if(k=='Space')jump()
 if(k=='KeyF')crash()
 }
-onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};drive=brake=false;mouse=0}
+onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};mouseSprint=drive=brake=false;mouse=0}
 function score(){
 let points=0,entries=[...doll.hits.values()].sort((a,b)=>b.points-a.points),n=entries.length
 list.innerHTML=n?'':'No significant impact'
-markers.replaceChildren()
-const regions={Head:[0,10],Chest:[0,27],Back:[0,37],Hip:[10,47],Shoulder:[16,22],Arm:[20,30],Elbow:[22,37],Hand:[23,51],Thigh:[10,56],Knee:[11,68],Shin:[12,79],Foot:[14,93]}
-for(let [i,{zone,name,speed,points:val}] of entries.entries()){
- const [dx,y]=regions[zone.split(' ').pop()]
- const pin=document.createElement('button')
- pin.className='pin';pin.textContent=i+1;pin.title=zone+' · '+name
- pin.style.left=(50+(zone.startsWith('Right')?-dx:zone.startsWith('Left')?dx:0))+'%'
- pin.style.top=y+'%';pin.style.background=speed>=8?'#ac3124':speed>=4?'#b45516':'#70623b'
- markers.append(pin)
-
- points+=val;list.insertAdjacentHTML('beforeend','<div><strong>'+(i+1)+'</strong><b>+'+val+'</b>'+name+'<br><small>'+zone+' · '+speed.toFixed(1)+' m/s</small></div>')
- const row=list.lastElementChild
- pin.onclick=()=>{row.scrollIntoView({block:'nearest'});row.focus({preventScroll:true})}
- row.tabIndex=0
- row.onmouseenter=row.onfocus=()=>pin.classList.add('active')
- row.onmouseleave=row.onblur=()=>pin.classList.remove('active')
+for(let {zone,name,speed,points:val} of entries){
+ points+=val
+ list.insertAdjacentHTML('beforeend','<div><b>+'+val+'</b>'+name+'<br><small>'+zone+' · '+speed.toFixed(1)+' m/s　↗</small></div>')
 }
+showDamage(entries)
 label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' INJURY':' INJURIES')
 best.textContent=high=Math.max(points,high);try{localStorage.wipeBest=high}catch{}
 total.innerHTML=points+' <b>PTS</b>';report.hidden=false;list.scrollTop=0;state='end'
@@ -300,8 +338,8 @@ let steer=+(keys.KeyA||keys.ArrowLeft||false)-(keys.KeyD||keys.ArrowRight||false
 steer=steer||(Math.abs(mouse)>.12?mouse:0)
 if(!air){
  const braking=brake||keys.KeyS||keys.ArrowDown
- const push=drive||keys.KeyW||keys.ArrowUp
- const effort=push&&!braking?(skate?1.48:2.12)*Math.max(0,1-Math.abs(v)/(skate?8.6:11.8)):0
+ const push=sprint()||drive||keys.KeyW||keys.ArrowUp
+ const effort=sprint()?(skate?2.95*(1+.65*Math.sin(phase)):3.95)*Math.max(0,1-Math.abs(v)/(skate?11.5:15.5)):push&&!braking?(skate?1.48:2.12)*Math.max(0,1-Math.abs(v)/(skate?8.6:11.8)):0
  const resistance=(skate?.16:.1)+.005*v*v+(braking?(skate?3.3:5.1):0)
  const speed=v+(effort-9.81*floor/(1+floor*floor))*dt
  v=Math.sign(speed)*Math.max(0,Math.abs(speed)-resistance*dt)
@@ -334,7 +372,7 @@ floor=slope
 tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*8
 
 if(Math.max(Math.abs(p.x),Math.abs(p.z))>38.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
-hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(air?'IN AIR':skate?'SKATEBOARD':'BMX')
+hud.innerHTML='<b>'+Math.round(Math.abs(v)*3.6)+' KM/H</b>　'+(air?'IN AIR':sprint()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
 }else if(state==='crash'){
 time+=dt
 if(doll.advance(dt*(time<1?.68:1)))score()
