@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  try{
  const page=await browser.newPage()
  const html=require('fs').readFileSync('template','utf8').replace('AUDIO_DATA','{}')
- const code=require('fs').readFileSync('game.js','utf8').replace('start.disabled=false',`
+ const code=require('fs').readFileSync('game.js','utf8').replace('goal=arrange()', 'goal=obstacles[0]').replace('moveCarts(dt)','').replace('start.disabled=false',`
  window.check=(mode,turn)=>{
  reset('ride')
  let launch=0,flight=0;keys.KeyW=mode===2
@@ -27,7 +27,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  rotation=Math.max(rotation,1-Math.abs(prop.b.quaternion.w))
  }
  reset('menu')
- return {broken:prop.broken,count:sim.debris.length,type:o.type,events,distance,rotation,reset:o.mesh.position.x===o.x}
+ return {fractures:sim.bones.filter(b=>b.broken).length,film:sim.film.length,broken:prop.broken,count:sim.debris.length,type:o.type,events,distance,rotation,reset:o.mesh.position.x===o.x}
  }
  start.disabled=false`)
  const js=require('esbuild').buildSync({stdin:{contents:code,resolveDir:process.cwd()},bundle:true,write:false}).outputFiles[0].text

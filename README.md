@@ -17,7 +17,11 @@ Hold W, Up or the left mouse button for a standing sprint on the BMX or a harder
 
 Drop in and coast down the widening bank. Start on the 26.4 m crest and aim across the full-width launch. All targets are in the landing zone. Run node crest-test.cjs for the packaged controls check. course.js defines the slope and shared obstacle geometry. Arm, thigh and shin fractures have localized illustrative X-rays that can be toggled in the injury report.
 
-Arcade course: 60 m horizontal descent, 48% maximum grade, 5.25 m launch. Coast for the 37 m row, accelerate at the orange lines for 65 m, or accelerate from the start for 95 m. The HUD estimates unobstructed range assuming current throttle. Ground steering self-centers and the launch locks horizontal velocity. Run node motion-test.cjs for all 18 target paths.
+Arcade course: 60 m horizontal descent, 48% maximum grade, 5.25 m launch. Coast for the 37 m row, accelerate at the orange lines for 65 m, or accelerate from the start for 95 m. The HUD estimates unobstructed range assuming current throttle. Ground steering self-centers and the launch locks horizontal velocity. Run node motion-test.cjs for 18 fixed-layout reference paths.
+
+Each run shuffles and staggers the targets around those distances. Carts roll across the lanes. Aim for the gold chevron for 150 bonus points. The cyan ring estimates touchdown. Tap Space or scroll up near the lip for extra range.
+
+The strongest impact plays back automatically at 0.35× speed. Skip to see the report or use Slow replay to watch the whole fall. Long bones can bend at the fracture site after a hard collision. Run node replay-test.cjs to check playback and scoring.
 
 The landing rows contain parked cars, dumpsters, shopping carts, crates and picnic tables. Compound rigid bodies are simulated during falls. Body roll and lid movement use visual spring models. Press M or click Sound to mute. Generated effects in sfx/ are embedded at build time. Run node prop-test.cjs to check impacts and resets and node audio-test.cjs to check decoding and playback.
 Hard collisions break targets into simulated pieces. Debris is capped at 48 pieces per run. Restarting the run restores the props. Destruction is reported separately from injury points.

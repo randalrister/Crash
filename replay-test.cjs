@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await require('playwright').chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+ try{
+ const page=await browser.newPage({viewport:{width:960,height:600}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.setContent(require('fs').readFileSync('index.html','utf8'))
+ await page.click('#start')
+ await page.keyboard.down('ArrowUp')
+ await page.waitForSelector('#tracker')
+ await page.waitForTimeout(1600)
+ await page.screenshot({path:'/tmp/ride11.png'})
+ await page.waitForSelector('#replayBar',{timeout:90000})
+ await page.waitForTimeout(950)
+ await page.screenshot({path:'/tmp/replay11.png'})
+ await page.click('#skip')
+ await page.waitForSelector('#report')
+ const result=await page.innerText('#report')
+ await page.click('#watch')
+ await page.waitForSelector('#replayBar')
+ await page.click('#skip')
+ await page.waitForSelector('#report')
+ assert.equal(await page.innerText('#report'),result)
+ assert.deepEqual(errors,[])
+ console.log('Replay and score passed')
+ }finally{await browser.close()}
+})()

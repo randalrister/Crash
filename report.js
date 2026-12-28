@@ -2,7 +2,7 @@
 const areas={
  Head:[50,9,9,6],Chest:[50,26,10,6],Back:[50,30,15,10],
  Hip:[37,49,7,4],Shoulder:[35,20,7,4],Arm:[31,28,6,5],
- Elbow:[26,36,6,5],Hand:[26,51,6,6],Thigh:[37,59,7,6],
+ Forearm:[27,40,5,4],Elbow:[26,36,6,5],Hand:[26,51,6,6],Thigh:[37,59,7,6],
  Knee:[38,70,7,4.8],Shin:[36,78,6,5],Foot:[34,95,8,4]
 }
 export function showDamage(entries){
@@ -13,7 +13,7 @@ export function showDamage(entries){
   return {x,y:zone==='Hip'?40:y,w,h,rear:zone==='Back',speed,name,zone}
  })
  let rear=false,active=-1,film=true
- const scans={Arm:[32,28,8,9],Thigh:[39,56,8,9],Shin:[36,76,8,8]}
+ const scans={Forearm:[27,40,6,6],Arm:[32,28,8,9],Thigh:[39,56,8,9],Shin:[36,76,8,8]}
  const fractures=injuries.map(({zone,name})=>/broken|fracture/i.test(name)&&scans[zone.split(' ').pop()])
  const scan=document.getElementById('scan')
  scan.onclick=()=>{film=!film;display()}

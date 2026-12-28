@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  try{
  const page=await browser.newPage()
  const html=require('fs').readFileSync('template','utf8')
- const code=require('fs').readFileSync('game.js','utf8').replace('start.disabled=false',`
+ const code=require('fs').readFileSync('game.js','utf8').replace('goal=arrange()', 'goal=obstacles[0]').replace('moveCarts(dt)','').replace('start.disabled=false',`
  window.check=()=>{
  reset('ride');keys.ArrowUp=true
  for(let i=0;i<100;i++)step(.01)

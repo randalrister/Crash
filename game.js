@@ -1,3 +1,4 @@
+import {arrange,moveCarts,mapView} from "./aim.js"
 import {enable,mix,impact} from './sound.js'
 import {populate} from './props.js'
 import {ranges,crest,bank,obstacles,contact} from './course.js'
@@ -276,12 +277,18 @@ function moveLegs(dt){
  const torso=parts.torso
  torso.position.set(skate?.08*power:-.26+.2*power,skate?.96-.11*power:1.11+power*(.11+.022*Math.cos(2*phase)),skate?0:.048*power*Math.cos(phase))
  torso.rotation.z=skate?-.16-.32*power:-.46+.17*power
+ if(air){
+ torso.position.y-=.125
+ torso.rotation.z-=.17
+ }
+ torso.rotation.x=tilt.rotation.x*.26
+ parts.head.rotation.y=tilt.rotation.x*.8
  parts.head.rotation.z=-torso.rotation.z*.7
  for(let {arm,upper,lower,a,b,c,side} of parts.limbs){
  const k=side==='Right '?1:-1
  if(arm){
  a.set(0,.496,k*.213).applyQuaternion(torso.quaternion).add(torso.position)
- if(skate)c.set(k*.62+.16*power,1.14-.09*power,k*.48+.18*power*Math.cos(phase))
+ if(skate)c.set(k*.43+.14*power,1.07-.09*power+(air?.23:0)-k*tilt.rotation.x,k*.49+.12*power*Math.cos(phase))
  b.copy(a).lerp(c,.5);b.y-=.1;b.z+=k*.08
  upper[1].position.copy(a)
  }else{
@@ -309,9 +316,14 @@ bike.visible=!skate;deck.visible=skate;body.traverse(o=>{if(o.isMesh){o.geometry
 let torso=group(body,skate?0:-.26,skate?.96:1.11,0);torso.rotation.z=skate?-.16:-.46
 form(torso,[[-.09,.03,.055,.54,.05],[-.04,.13,.18,.51,.115],[.05,.15,.195,.478,.132],[.09,.16,.21,.46,.135],[.14,.17,.208,.433,.135],[.26,.157,.195,.35,.123],[.43,.164,.22,.25,.135],[.51,.152,.222,.205,.15],[.57,.131,.17,.18,.116],[.638,.112,.12,.145,.09],[.655,.06,.09,.134,.067]])
 rod(torso,0x925e40,.078,[0,.545,0],[.03,.78,0])
+// Folded hood and ribbed collar
+ball(torso,0x20372f,-.128,.494,0,.089,.125,.177)
+for(let k of [-1,1])ball(torso,pink,-.093,.559,k*.096,.101,.059,.094).rotation.z=.42
 let head=group(torso,.025,.65,0)
 parts={torso,head,limbs:[]}
 form(head,[[0,.054,.045,.142,.033,.063],[.048,.128,.099,.126,.05,.018],[.113,.145,.12,.091,.066],[.164,.152,.132,.065,.074],[.19,.165,.145,.055,.075],[.24,.158,.14,.031,.069],[.277,.114,.108,.017,.047],[.296,.002,.002,.011,0]])
+ball(head,0x32261f,-.089,.099,0,.071,.083,.116)
+ball(head,black,-.01,.174,0,.164,.019,.146)
 ball(head,0xb47552,.146,.105,0,.023,.028,.018)
 for(let k of [-1,1]){
  ball(head,0xaf724f,-.004,.094,k*.122,.026,.037,.014)
@@ -324,9 +336,18 @@ let startIndex=body.children.length
 rod(body,black,.144,[torso.position.x,torso.position.y,k*.104],knee,.112)
 rod(body,0x242321,.115,knee,foot,.078)
 let shoe=group(body,...foot);if(skate)shoe.rotation.y=1.3
-box(shoe,white,.04,-.062,0,.31,.045,.16);box(shoe,0xa37952,.04,0,0,.3,.105,.15);box(shoe,lime,.04,0,0,.13,.035,.16)
+ball(shoe,white,.04,-.056,0,.173,.031,.087)
+ball(shoe,0x875637,.044,-.019,0,.163,.058,.083)
+ball(shoe,0x704327,-.023,.016,0,.092,.078,.081)
+for(let j=0;j<3;j++)rod(shoe,white,.006,[.046+j*.023,.062-j*.011,-.049],[.046+j*.023,.062-j*.011,.049])
 let shoulder=[skate?.08:-.04,skate?1.4:1.54,k*.225],elbow=[skate?k*.33:.105,skate?1.23:1.25,k*.38],hand=skate?[k*.62,1.14,k*.48]:[.46,1.18,k*.31]
-rod(body,pink,.112,shoulder,elbow,.093);rod(body,pink,.094,elbow,hand,.068);ball(body,0xa76e50,...hand,.065,.071,.058)
+rod(body,pink,.112,shoulder,elbow,.093);rod(body,pink,.094,elbow,hand,.068);const palm=group(body,...hand)
+ball(palm,0xad7353,0,.011,0,.054,.055,.052)
+for(let j=0;j<4;j++){
+ const finger=ball(palm,0xb67b59,skate?.017:.042,-.027,(j-1.5)*.022,.016,.044-j*.003,.013)
+ finger.rotation.z=skate?k*.51:-.32
+}
+ball(palm,0xa86c4c,-.007,-.016,-k*.046,.021,.041,.021).rotation.z=.7
 let [thigh,shin,boot,sleeve,cuff,glove]=body.children.slice(startIndex)
 dress(thigh,true,false);dress(shin,true,true);dress(sleeve,false,false);dress(cuff,false,true)
 let side=k>0?'Right ':'Left '
@@ -337,11 +358,36 @@ parts.limbs.push({upper:[thigh],lower:[shin,boot,ball(body,black,...knee,.092)],
 root.traverse(o=>{if(o.isMesh)o.castShadow=true})
 }
 rider()
+const beacon=group()
+for(let k of [-1,1]){
+ const bar=box(beacon,0xffbe21,0,.39,k*.56,.22,.33,1.55)
+ bar.rotation.x=-k*.62
+ bar.material.emissive.setHex(0x995500)
+}
+const drawMap=mapView()
+let goal,clock=0,replayStart=0,replayEnd=0,scored=false
+function playReplay(full=false){
+ state='replay';report.hidden=true;replayBar.hidden=false
+ replayStart=full?0:Math.max(0,doll.highlight-.43)
+ replayEnd=full?doll.film.length:Math.min(doll.film.length,replayStart+1.48)
+ clock=replayStart;last=performance.now();queue()
+}
+function finishReplay(){
+ doll.film.seek(doll.film.length)
+ replayBar.hidden=true
+ if(!scored){score();scored=true}
+ else{state='end';report.hidden=false}
+}
+watch.onclick=()=>playReplay(true)
+skip.onclick=finishReplay
 let state='menu',keys={},angle,v,vy,floor,air,time,high=0,p=root.position,dir=new V,focus=new V
 try{high=+localStorage.wipeBest||0}catch{}best.textContent=high
 function reset(mode){
  mix();if(mode==="ride")enable()
 phase=power=0;doll?.dispose();doll=null;drive=brake=false;mouse=0
+replayBar.hidden=true;tracker.hidden=mode!=='ride';scored=false
+beacon.visible=mode==='ride'
+if(mode==='ride')goal=arrange()
 if(currentRide!==skate){currentRide=skate;rider()}
 state=mode;last=performance.now();keys={};document.body.classList.toggle('playing',mode!=='menu');queue()
 menu.hidden=shade.hidden=mode!='menu';report.hidden=true;hud.hidden=mode!='ride'
@@ -353,13 +399,15 @@ start.disabled=false
 reset('ride')
 start.onclick=retry.onclick=()=>reset('ride');back.onclick=()=>reset('menu')
 function crash(){
+beacon.visible=false
  if(state!='ride')return
  let velocity=dir.clone().multiplyScalar(v)
  velocity.y=air?vy:v*floor+.35
  doll=fall({scene,body,parts,ride:skate?deck:bike,skate,ramps,rails,velocity,impact,spin:tilt.rotation.x*7+1.3})
- mix();state='crash';hud.hidden=true;time=0
+ tracker.hidden=true;mix();state='crash';hud.hidden=true;time=0
 }
-function jump(){if(state==='ride'&&!air){air=true;vy=v*floor+(skate?2.25:1.9)}}
+function jump(){if(state==='ride'&&!air){air=true;vy=v*floor+(skate?2.25:1.9)
+ if(p.x>=-8&&p.x<=-1)vy+=1.6*(1-(p.x+1)**2/49)}}
 oncontextmenu=e=>e.preventDefault()
 onmousedown=e=>{
  if(state!=='ride'||e.target.id==='audioSwitch')return
@@ -374,6 +422,7 @@ onkeydown=e=>{
 if(e.repeat||state==='end'&&e.target.tagName==='BUTTON'&&['Space','Enter'].includes(e.code))return
 let k=e.code;keys[k]=true
 if(['Space','Enter','ArrowUp','ArrowDown'].includes(k))e.preventDefault()
+if(state==='replay'&&['Space','Escape','Enter'].includes(k)){finishReplay();return}
 if(k=='Escape')reset('menu')
 if(k=='KeyR'||k=='Enter'&&state!='ride')reset('ride')
 if(state!='ride')return
@@ -386,12 +435,15 @@ let points=0,entries=[...doll.hits.values()].sort((a,b)=>b.points-a.points),n=en
 list.innerHTML=n?'':'No significant impact'
 for(let {zone,name,speed,points:val} of entries){
  points+=val
- list.insertAdjacentHTML('beforeend','<div><b>+'+val+'</b>'+name+'<br><small>'+zone+(/broken|fracture/i.test(name)&&/ (Arm|Shin|Thigh)$/.test(zone)?' · X-ray':'')+' · '+speed.toFixed(1)+' m/s　↗</small></div>')
+ list.insertAdjacentHTML('beforeend','<div><b>+'+val+'</b>'+name+'<br><small>'+zone+(/broken|fracture/i.test(name)&&/ (Arm|Forearm|Shin|Thigh)$/.test(zone)?' · X-ray':'')+' · '+speed.toFixed(1)+' m/s　↗</small></div>')
 }
 showDamage(entries)
+const bonus=doll.props.some(prop=>prop.o===goal&&prop.struck)
+if(bonus)points+=150
 label.textContent=(points>high?'NEW BEST':'CRASH REPORT')+'　/　'+n+(n===1?' INJURY':' INJURIES')
 const wrecks=doll.props.filter(prop=>prop.broken).map(({o})=>({bin:'Dumpster lid torn off',cart:'Cart smashed',table:'Table splintered',car:'Windows shattered',crate:'Crates smashed'})[o.type])
 if(wrecks.length)label.textContent+=' · '+wrecks.join(' + ')
+if(bonus)label.textContent+=' · TARGET +150'
 best.textContent=high=Math.max(points,high);try{localStorage.wipeBest=high}catch{}
 total.innerHTML=points+' <b>PTS</b>';report.hidden=false;list.scrollTop=0;state='end'
 }
@@ -418,6 +470,7 @@ function estimate(){
 }
 function step(dt){
 if(state==='ride'){
+moveCarts(dt)
 let steer=+(keys.KeyA||keys.ArrowLeft||false)-(keys.KeyD||keys.ArrowRight||false)
 steer=steer||(Math.abs(mouse)>.12?mouse:0)
 if(!air){
@@ -471,7 +524,7 @@ tilt.rotation.z+=((air?Math.atan2(vy,v+4):Math.atan(slope))-tilt.rotation.z)*dt*
 if(contact(p,skate)||Math.max(Math.abs(p.x),Math.abs(p.z))>123.9||rails.some(r=>Math.abs(p.x-r.x)<4.65&&Math.abs(p.z-r.z)<.31&&p.y<.85))crash()
 }else if(state==='crash'){
 time+=dt
-if(doll.advance(dt*(time<1?.68:1)))score()
+if(doll.advance(dt))playReplay()
 }}
 function frame(now){
  pending=0
@@ -479,13 +532,26 @@ function frame(now){
  if(now-last<32){queue();return}
  if(now-last>60&&scale===1&&++slow>=8){scale=.7;resize()}
  let dt=Math.min(.067,(now-last)/1000);last=now
+if(state==='replay'){
+ clock+=dt*.35
+ if(clock>=replayEnd){finishReplay();return}
+ focus.copy(doll.film.seek(clock))
+ const angle=.45+1.6*(clock-replayStart)/(replayEnd-replayStart)
+ cam.position.set(focus.x+Math.cos(angle)*3.35,focus.y+1.56,focus.z+Math.sin(angle)*3.35)
+ cam.lookAt(focus);horizon.position.set(cam.position.x,22,cam.position.z)
+ progressBar.style.width=100*(clock-replayStart)/(replayEnd-replayStart)+'%'
+ renderer.render(scene,cam);queue();return
+}
 moveLegs(dt)
 if(state==="ride")bike.rotation.x=deck.rotation.x=0
 for(let n=Math.ceil(dt*100);n>0;n--){step(dt/n);dt-=dt/n}
 if(state==='ride'){
 mix(v,air,skate)
+const distance=estimate()
+beacon.position.set(goal.x,3.2+.18*Math.sin(performance.now()*.005),goal.z)
+drawMap(distance,p.z+(distance-p.x-1)*Math.tan(-angle),goal)
 hud.innerHTML='<b>'+Math.round(Math.abs(v)*Math.hypot(1,air?0:floor)*3.6)+' KM/H</b>　'+(p.x<crest+1&&!accelerating()?'CREST · 26.4 M':air?'IN AIR':accelerating()?(skate?'POWER PUSH':'STANDING SPRINT'):skate?'SKATEBOARD':'BMX')
-if(p.x< -1||air)hud.innerHTML+='<div style="margin-top:7px">EST. LANDING　'+estimate()+' M</div>'
+if(p.x< -1||air)hud.innerHTML+='<div style="margin-top:7px">EST. LANDING　'+distance+' M</div>'
 }
 let target=p.clone().addScaledVector(dir,-4.8);target.y=2.85+p.y+Math.min(3.3,Math.max(0,(-8-p.x)*.32))+(air?3.5:0)
 if(state==='crash'||state==='end'){target.copy(doll.center).addScaledVector(dir,-3.8).add(new V(-dir.z*5,3.65,dir.x*5));target.x=T.MathUtils.clamp(target.x,-123,123);target.z=T.MathUtils.clamp(target.z,-123,123)}

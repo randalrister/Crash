@@ -1,3 +1,4 @@
+import {recorder} from './replay.js'
 import {shatter,breakSpeed} from './debris.js'
 import {sync} from './props.js'
 import {crest,bank,obstacles} from './course.js'
@@ -11,6 +12,7 @@ const table={
  Hip:['Hip scrape|Hip bruise|Hip strain|Tailbone fracture|Hip dislocation|Pelvic fracture',[3,8,15,38,61,85]],
  Shoulder:['Shoulder scrape|Shoulder bruise|Shoulder sprain|Rotator cuff tear|Dislocation|Broken collarbone',[3,7,14,22,31,42]],
  Arm:['Arm scrape|Biceps bruise|Arm strain|Broken arm|Humerus fracture|Complex arm fracture',[2,6,12,25,34,49]],
+ Forearm:['Forearm scrape|Forearm bruise|Forearm strain|Radius fracture|Broken forearm|Double forearm fracture',[2,6,12,26,35,51]],
  Elbow:['Elbow graze|Elbow bruise|Elbow sprain|Elbow dislocation|Elbow fracture|Shattered elbow',[3,7,13,24,32,58]],
  Hand:['Scraped palm|Jammed finger|Wrist sprain|Broken finger|Wrist fracture|Crushed hand',[2,6,11,16,26,48]],
  Thigh:['Thigh scrape|Thigh bruise|Quad strain|Muscle tear|Femur fracture|Complex femur fracture',[3,7,13,23,55,79]],
@@ -53,12 +55,13 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  collisionFilterGroup:8,collisionFilterMask:15,linearDamping:o.type==='cart'?.16:.32,angularDamping:.42})
  for(const [x,y,z,d,h,w] of o.boxes)b.addShape(new C.Box(new C.Vec3(d/2,h/2,w/2)),new C.Vec3(x,y-o.y,z))
  b.target=o
- world.addBody(b);b.sleep()
+ world.addBody(b);if(o.vz)b.velocity.z=o.vz;else b.sleep()
  const prop={b,o,rate:0,angle:0}
  props.push(prop)
  b.addEventListener('collide',({body:other,contact:c})=>{
  const speed=c.getImpactVelocityAlongNormal()
  if(speed>1.4&&other.mass!==.12)impact(o.type==='crate'?'table':o.type,speed)
+ if(other.mass&&speed>2&&(other.collisionFilterGroup===2||other.collisionFilterGroup===4))prop.struck=true
  if(!prop.broken&&other.mass>=.9&&speed>breakSpeed[o.type]&&speed>(prop.hit?.speed||0)){
  prop.hit={speed,dx:other.velocity.x,dz:other.velocity.z}
  }
@@ -97,6 +100,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  if(other.mass!==0&&(!other.target||other.mass<.9))return
  const zone=c.si.zone||c.sj.zone,speed=c.getImpactVelocityAlongNormal()
  if(!other.target&&speed>2)impact("thud",speed)
+ if(speed>peak){peak=speed;highlight=elapsed}
  if(speed>(hits.get(zone)?.speed||0)){let hit=diagnosis(zone,speed);if(hit)hits.set(zone,hit)}
  })
  world.addBody(b);actors.push({b,visual});return b
@@ -107,24 +111,52 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  // Cannon generates non-unit tangent axes. Normalize before solving twist limits to prevent artificial acceleration.
  const update=constraint.update.bind(constraint)
  constraint.update=()=>{update();constraint.twistEquation.axisA.normalize();constraint.twistEquation.axisB.normalize()}
- world.addConstraint(constraint)
+ world.addConstraint(constraint);return constraint
  }
  const {torso,head,limbs}=parts
  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(torso.quaternion).add(torso.position)
  const trunk=actor([torso],28,local(0,.28,0),[[local(0,.05,0),.207,'Hip'],[local(-.074,.39,0),.184,'Back'],[local(.074,.39,0),.184,'Chest']])
  const skull=actor([head],5,local(.04,.80,0),[[local(.04,.80,0),.156,'Head']])
  joint(trunk,skull,local(0,.63,0),new V(0,1,0),.55)
+ const bones=[]
+ // Each long bone is two rigid halves locked until a fracture is registered.
+ function segment(objects,mass,a,b,r,zone,startZone,endZone){
+ const mid=a.clone().lerp(b,.5),axis=b.clone().sub(a).normalize()
+ const halves=[0,1].map(i=>{
+ const bone=objects[0].clone()
+ bone.scale.y*=.54
+ bone.position.copy(a).lerp(b,i?.75:.25)
+ bone.updateMatrix()
+ bone.matrixWorld.multiplyMatrices(body.matrixWorld,bone.matrix)
+ const center=bone.position
+ const samples=[[center,r*.89,zone]]
+ if(!i)samples.push([a,r,startZone])
+ if(i&&endZone)samples.push([b,r,endZone])
+ const extras=i?(endZone?[objects[1]]:[]):objects.slice(endZone?2:1)
+ return actor([bone,...extras],mass/2,center,samples)
+ })
+ const [prox,dist]=halves
+ const lock=new C.LockConstraint(prox,dist,{collideConnected:false,maxForce:1e5})
+ world.addConstraint(lock)
+ lock.collideConnected=false
+ const hinge=joint(prox,dist,mid,axis,1.18)
+ world.removeConstraint(hinge)
+ bones.push({zone,lock,hinge,prox,dist,broken:false})
+ return halves
+ }
  for(let {upper,lower,a,b,c,arm,side} of limbs){
- const interp=(u,v,k)=>u.clone().lerp(v,k),r=arm?.085:.107
- const first=actor(upper,arm?2.7:8,interp(a,b,.5),[[a,r,side+(arm?'Shoulder':'Hip')],[interp(a,b,.55),r,side+(arm?'Arm':'Thigh')]])
- const second=actor(lower,arm?2:5,interp(b,c,.57),[[b,r,side+(arm?'Elbow':'Knee')],[interp(b,c,.5),r*.94,side+(arm?'Arm':'Shin')],[c,arm?.087:.109,side+(arm?'Hand':'Foot')]])
- joint(trunk,first,a,b.clone().sub(a),arm?1.55:1.1)
- joint(first,second,b,c.clone().sub(a),1.12)
+ const r=arm?.077:.098
+ const [top,upperEnd]=segment(upper,arm?2.7:8,a,b,r,side+(arm?'Arm':'Thigh'),side+(arm?'Shoulder':'Hip'))
+ const [lowerStart,tip]=segment(lower,arm?2:5,b,c,r,side+(arm?'Forearm':'Shin'),side+(arm?'Elbow':'Knee'),side+(arm?'Hand':'Foot'))
+ joint(trunk,top,a,b.clone().sub(a),arm?1.55:1.1)
+ joint(upperEnd,lowerStart,b,c.clone().sub(a),1.12)
  }
  actor([ride],skate?3:11,new V(0,skate?.13:.45,0),skate?[-.4,0,.4].map(x=>[new V(x,.12,0),.115]):[[new V(-.63,.36,0),.35],[new V(.63,.36,0),.35],[new V(.42,1,0),.17]],true)
  body.visible=ride.visible=false
- let elapsed=0,rest=0
- return {hits,props,debris,center:trunk.position,dispose(){for(const {o} of props){
+ const film=recorder(stage,props)
+ film.capture(0)
+ let elapsed=0,rest=0,peak=0,highlight=0
+ return {hits,props,debris,bones,film,get highlight(){return highlight},center:trunk.position,dispose(){for(const {o} of props){
  o.mesh.visible=o.shadow.visible=true
  if(o.flex)o.flex.visible=true
  if(o.windows)o.windows.visible=true
@@ -133,6 +165,14 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  advance(dt){
  elapsed+=dt
  world.step(1/180,dt,20)
+ for(const bone of bones){
+ const hit=hits.get(bone.zone)
+ if(bone.broken||!hit||!/fracture|broken/i.test(hit.name))continue
+ bone.broken=true;world.removeConstraint(bone.lock);world.addConstraint(bone.hinge)
+ const kick=Math.min(9,.6*hit.speed)*(bone.zone.startsWith('Left')?-1:1)
+ bone.dist.angularVelocity.z+=kick;bone.prox.angularVelocity.z-=kick*.5
+ impact('table',hit.speed*.6)
+ }
  // Defer body removal until the solver has finished processing contacts.
  for(const prop of props)if(prop.hit&&!prop.broken&&debris.length<=24)shatter(prop,world,stage,debris)
  for(const {part,visual} of debris){visual.position.copy(part.position);visual.quaternion.copy(part.quaternion)}
@@ -150,6 +190,7 @@ export function fall({scene,body,parts,ride,skate,ramps,rails,velocity,spin,impa
  o.flex.rotation.z=prop.angle
  }
  for(let {b,visual} of actors){visual.position.copy(b.position);visual.quaternion.copy(b.quaternion)}
+ film.capture(elapsed)
  rest=actors.slice(0,-1).every(({b})=>b.velocity.length()<.55)?rest+dt:0
  return elapsed>5.5||elapsed>1.5&&rest>.32
  }}

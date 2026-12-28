@@ -37,13 +37,22 @@ header{font:600 13px Arial;letter-spacing:3px}header i{display:none}header span:
 @container (max-width:180px){#report #scan{bottom:auto;top:3px}}
 #audioSwitch{position:absolute;top:12%;right:4%;padding:9px 13px;background:#151715c9;font-size:12px;z-index:3}
 .playing #audioSwitch{top:3%}
-</style><script id=sounds type=application/json>AUDIO_DATA</script><button id=audioSwitch>Sound on · M</button><img hidden id=front src="data:image/jpeg;base64,RIDERPHOTO"><img hidden id=rear src="data:image/jpeg;base64,REARPHOTO"><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
+#tracker{position:absolute;bottom:5%;right:4%;background:#101820d9;padding:12px;border-radius:7px;width:min(225px,35vw);pointer-events:none}
+#mission{font:600 13px Arial;color:#ffc65f}
+#radar{position:relative;height:clamp(100px,19vh,178px);margin-top:10px;background:linear-gradient(90deg,transparent 49.7%,#ffffff44 50%,transparent 50.3%),repeating-linear-gradient(#ffffff18 0 1px,transparent 1px 32%);border:1px solid #ffffff40}
+.targetDot,#reticle{position:absolute;transform:translate(-50%,-50%);height:6px;background:#d0dce3;border-radius:2px;min-width:6px}
+.targetDot.gold{background:#ffb735;box-shadow:0 0 10px #ffbc49;outline:2px solid #ffb735}
+#reticle{height:16px;width:16px;border-radius:50%;border:2px solid #6dffff;z-index:2;background:#17dede38}
+#replayBar{position:absolute;bottom:5%;left:5%;width:90%;background:#101219da;padding:10px 16px;font:600 14px Arial;letter-spacing:2px;line-height:40px}
+#skip{float:right;padding:10px}#progressBar{position:absolute;background:#ffc25e;bottom:0;left:0;height:3px}
+#report center{display:flex;gap:6px}#report center button:not(.pin){padding:9px 4px;font-size:13px}
+</style><div id=tracker hidden><div id=mission></div><div id=radar><span id=reticle></span></div></div><div id=replayBar hidden>REPLAY　0.35×<button id=skip>Skip</button><div id=progressBar></div></div><script id=sounds type=application/json>AUDIO_DATA</script><button id=audioSwitch>Sound on · M</button><img hidden id=front src="data:image/jpeg;base64,RIDERPHOTO"><img hidden id=rear src="data:image/jpeg;base64,REARPHOTO"><img hidden id=slab src="data:image/jpeg;base64,SLABPHOTO"><img hidden id=park src="data:image/jpeg;base64,PARKPHOTO">
 <div id=shade></div><header><span><i></i> CRASH</span><span><small>BEST CRASH　</small><b id=best>0</b></span></header>
-<main id=menu><small><b>DOWNHILL · 26.4 M DROP</b></small><h1>Wipeout</h1><p>Coast for 37 m. Hold forward at the orange lines for 65 m.<br>Hold from the start for 95 m.</p>
+<main id=menu><small><b>DOWNHILL · 26.4 M DROP</b></small><h1>Wipeout</h1><p>Aim the blue ring at the gold target for 150 extra points.<br>Time your jump at the lip for extra distance.</p>
 <section><small>CHOOSE YOUR RIDE</small><div id=rides>
 <button id=bmx class=on><svg viewBox="0 0 48 30"><circle cx="10" cy="20" r="8"/><circle cx="38" cy="20" r="8"/><path d="M10 20L18 10H33L23 20H10M23 20L16 6M12 6H21M38 20L31 2H25"/></svg>BMX</button>
 <button id=board><svg viewBox="0 0 48 30"><path d="M2 10L8 15H40L46 10"/><circle cx="12" cy="20" r="3"/><circle cx="36" cy="20" r="3"/></svg>SKATEBOARD</button></div>
 <button class=go id=start>Drop in</button></section></main>
-<div id=hud hidden></div><main id=report hidden><div id=figure><div id=markers></div><button id=scan hidden></button><button id=turn>View back</button></div><small id=label></small><h2 id=total></h2><div id=list></div><br><button class=go id=retry>Ride again</button><center><button id=back>Change ride</button></center></main>
+<div id=hud hidden></div><main id=report hidden><div id=figure><div id=markers></div><button id=scan hidden></button><button id=turn>View back</button></div><small id=label></small><h2 id=total></h2><div id=list></div><br><button class=go id=retry>Ride again</button><center><button id=watch>Slow replay</button><button id=back>Change ride</button></center></main>
 <footer><span><kbd>W ↑</kbd> ACCELERATE　　 <kbd>S ↓</kbd> BRAKE　　 <kbd>A D ← →</kbd> STEER　　 <kbd>SPACE</kbd> JUMP　　 <kbd>F</kbd> BAIL</span><span><kbd>R</kbd> RESET　　 <kbd>ESC</kbd> MENU</span></footer><aside>HOLD LEFT TO ACCELERATE + MOVE TO STEER　 •　 RIGHT TO BRAKE　 •　 SCROLL ↑ JUMP / ↓ BAIL</aside>
 <script>GAME</script>
